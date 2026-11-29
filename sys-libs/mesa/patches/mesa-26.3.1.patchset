@@ -1,7 +1,7 @@
 From 05c85d744c0a3023e7a436633b2a19f7d39baafe Mon Sep 17 00:00:00 2001
 From: Augustin Cavalier <waddlesplash@gmail.com>
 Date: Fri, 2 Jan 2026 09:42:13 -0600
-Subject: [PATCH 1/8] renderdoc: Add Haiku platform support
+Subject: [PATCH 1/9] renderdoc: Add Haiku platform support
 
 ---
  include/renderdoc_app.h | 2 +-
@@ -27,7 +27,7 @@ index b2d10c5..debd0c7 100644
 From a1ebf8bbe9f4882ddffa7202af855d4d922ff1d3 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Sat, 21 Nov 2026 19:01:02 +1000
-Subject: [PATCH 2/8] egl/haiku: Do not call a pbuffer's missing window hook.
+Subject: [PATCH 2/9] egl/haiku: Do not call a pbuffer's missing window hook.
 
 A pbuffer's framebuffer is created with no BitmapHook (winsysContext
 NULL), but eglMakeCurrent on it calls update_size(), which asks that
@@ -96,7 +96,7 @@ index 6097b11..db026df 100644
 From c2531f16d8e8032abf8472790db8eef23eea5fa9 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Sat, 21 Nov 2026 19:02:18 +1000
-Subject: [PATCH 3/8] egl/haiku: Honour the context attributes, and offer
+Subject: [PATCH 3/9] egl/haiku: Honour the context attributes, and offer
  EGL_KHR_create_context_no_error.
 
 haiku_create_context ignored the attribute list: hgl_create_context
@@ -275,7 +275,7 @@ index 711e63e..f8ae650 100644
 From 4f09d25c32f4115ffe2afa6848c24f9b73248918 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Sat, 21 Nov 2026 19:02:45 +1000
-Subject: [PATCH 4/8] egl/haiku: Make the config describe the surfaces.
+Subject: [PATCH 4/9] egl/haiku: Make the config describe the surfaces.
 
 The display's one config said RGBA8888 with a 24-bit depth buffer and
 no stencil, but every surface and context was made with
@@ -365,7 +365,7 @@ index c16cb98..f268f49 100644
 From 19719b8682260885514f65dd607a4d1f60e3d485 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Sat, 21 Nov 2026 19:02:59 +1000
-Subject: [PATCH 5/8] egl/haiku: Print the surface calls only in debug builds.
+Subject: [PATCH 5/9] egl/haiku: Print the surface calls only in debug builds.
 
 haiku_create_window_surface, haiku_create_pixmap_surface and
 haiku_create_pbuffer_surface each printed their name to stdout, in
@@ -416,7 +416,7 @@ index f268f49..6825407 100644
 From 2ffacf5a8122b6569aba7703d89a7f9932e6f02c Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Tue, 24 Nov 2026 19:13:02 +1000
-Subject: [PATCH 6/8] vulkan: Add VK_RENKU_surface and the renku platform.
+Subject: [PATCH 6/9] vulkan: Add VK_RENKU_surface and the renku platform.
 
 The RenkuOS surface extension, as the patched Vulkan-Headers and
 Vulkan-Loader for RenkuOS have it: vkCreateSurfaceRENKU makes a surface
@@ -693,7 +693,7 @@ index cfb921d..8d7a399 100644
 From a8f660a76b033e3aaa2b58e2706d45b3ad4d47ec Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Tue, 24 Nov 2026 19:22:07 +1000
-Subject: [PATCH 7/8] vulkan/wsi: Add a RenkuOS back end (VK_RENKU_surface).
+Subject: [PATCH 7/9] vulkan/wsi: Add a RenkuOS back end (VK_RENKU_surface).
 
 Presentation into a BView. The swapchain renders into Mesa's CPU images
 (wsi_configure_cpu_image), as the headless and Win32 software back
@@ -1561,7 +1561,7 @@ index 0000000..79aac38
 From f634f90477caa57893b8ab55180f7583e02b703c Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Tue, 24 Nov 2026 19:22:07 +1000
-Subject: [PATCH 8/8] lavapipe: Offer the RenkuOS surface.
+Subject: [PATCH 8/9] lavapipe: Offer the RenkuOS surface.
 
 With VK_USE_PLATFORM_RENKU, lavapipe counts as having a window system
 (LVP_USE_WSI_PLATFORM), which gives it VK_KHR_surface, VK_KHR_swapchain
@@ -1601,3 +1601,52 @@ index d40223f..a712fd9 100644
 -- 
 2.47.3
 
+
+
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: graywind <dev@clbuttic.dev>
+Date: Sat, 29 Nov 2026 16:45:00 +0000
+Subject: [PATCH 9/9] egl/haiku: fail eglInitialize when no screen is available
+
+Generated-by: LLM
+
+---
+ src/egl/drivers/haiku/egl_haiku.cpp | 21 +++++++++++++++++++++
+ 1 file changed, 21 insertions(+)
+
+diff --git a/src/egl/drivers/haiku/egl_haiku.cpp b/src/egl/drivers/haiku/egl_haiku.cpp
+index f2f75c0..f833e2e 100644
+--- a/src/egl/drivers/haiku/egl_haiku.cpp
++++ b/src/egl/drivers/haiku/egl_haiku.cpp
+@@ -343,8 +343,29 @@ haiku_initialize_impl(_EGLDisplay *disp, void *platformDisplay)
+    disp->DriverData = (void *)hgl_dpy;
+ 
+    struct sw_winsys *winsys = hgl_create_sw_winsys();
++   if (winsys == NULL) {
++      disp->DriverData = NULL;
++      free(hgl_dpy);
++      return _eglError(EGL_NOT_INITIALIZED,
++         "Haiku: failed to create the software winsys");
++   }
++
+    struct pipe_screen *screen = sw_screen_create(winsys);
++   if (screen == NULL) {
++      winsys->destroy(winsys);
++      disp->DriverData = NULL;
++      free(hgl_dpy);
++      return _eglError(EGL_NOT_INITIALIZED,
++         "Haiku: no software driver available");
++   }
++
+    hgl_dpy->disp = hgl_create_display(screen);
++   if (hgl_dpy->disp == NULL) {
++      screen->destroy(screen);
++      disp->DriverData = NULL;
++      free(hgl_dpy);
++      return _eglError(EGL_BAD_ALLOC, "eglInitialize");
++   }
+ 
+    disp->ClientAPIs = 0;
+    if (_eglIsApiValid(EGL_OPENGL_API))
+-- 
+2.47.3
