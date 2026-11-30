@@ -1,7 +1,7 @@
 From 05c85d744c0a3023e7a436633b2a19f7d39baafe Mon Sep 17 00:00:00 2001
 From: Augustin Cavalier <waddlesplash@gmail.com>
 Date: Fri, 2 Jan 2026 09:42:13 -0600
-Subject: [PATCH 1/9] renderdoc: Add Haiku platform support
+Subject: [PATCH 1/12] renderdoc: Add Haiku platform support
 
 ---
  include/renderdoc_app.h | 2 +-
@@ -27,7 +27,7 @@ index b2d10c5..debd0c7 100644
 From a1ebf8bbe9f4882ddffa7202af855d4d922ff1d3 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Sat, 21 Nov 2026 19:01:02 +1000
-Subject: [PATCH 2/9] egl/haiku: Do not call a pbuffer's missing window hook.
+Subject: [PATCH 2/12] egl/haiku: Do not call a pbuffer's missing window hook.
 
 A pbuffer's framebuffer is created with no BitmapHook (winsysContext
 NULL), but eglMakeCurrent on it calls update_size(), which asks that
@@ -96,7 +96,7 @@ index 6097b11..db026df 100644
 From c2531f16d8e8032abf8472790db8eef23eea5fa9 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Sat, 21 Nov 2026 19:02:18 +1000
-Subject: [PATCH 3/9] egl/haiku: Honour the context attributes, and offer
+Subject: [PATCH 3/12] egl/haiku: Honour the context attributes, and offer
  EGL_KHR_create_context_no_error.
 
 haiku_create_context ignored the attribute list: hgl_create_context
@@ -275,7 +275,7 @@ index 711e63e..f8ae650 100644
 From 4f09d25c32f4115ffe2afa6848c24f9b73248918 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Sat, 21 Nov 2026 19:02:45 +1000
-Subject: [PATCH 4/9] egl/haiku: Make the config describe the surfaces.
+Subject: [PATCH 4/12] egl/haiku: Make the config describe the surfaces.
 
 The display's one config said RGBA8888 with a 24-bit depth buffer and
 no stencil, but every surface and context was made with
@@ -365,7 +365,7 @@ index c16cb98..f268f49 100644
 From 19719b8682260885514f65dd607a4d1f60e3d485 Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Sat, 21 Nov 2026 19:02:59 +1000
-Subject: [PATCH 5/9] egl/haiku: Print the surface calls only in debug builds.
+Subject: [PATCH 5/12] egl/haiku: Print the surface calls only in debug builds.
 
 haiku_create_window_surface, haiku_create_pixmap_surface and
 haiku_create_pbuffer_surface each printed their name to stdout, in
@@ -416,7 +416,7 @@ index f268f49..6825407 100644
 From 2ffacf5a8122b6569aba7703d89a7f9932e6f02c Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Tue, 24 Nov 2026 19:13:02 +1000
-Subject: [PATCH 6/9] vulkan: Add VK_RENKU_surface and the renku platform.
+Subject: [PATCH 6/12] vulkan: Add VK_RENKU_surface and the renku platform.
 
 The RenkuOS surface extension, as the patched Vulkan-Headers and
 Vulkan-Loader for RenkuOS have it: vkCreateSurfaceRENKU makes a surface
@@ -693,7 +693,7 @@ index cfb921d..8d7a399 100644
 From a8f660a76b033e3aaa2b58e2706d45b3ad4d47ec Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Tue, 24 Nov 2026 19:22:07 +1000
-Subject: [PATCH 7/9] vulkan/wsi: Add a RenkuOS back end (VK_RENKU_surface).
+Subject: [PATCH 7/12] vulkan/wsi: Add a RenkuOS back end (VK_RENKU_surface).
 
 Presentation into a BView. The swapchain renders into Mesa's CPU images
 (wsi_configure_cpu_image), as the headless and Win32 software back
@@ -1561,7 +1561,7 @@ index 0000000..79aac38
 From f634f90477caa57893b8ab55180f7583e02b703c Mon Sep 17 00:00:00 2001
 From: rations <ehqcar@proton.me>
 Date: Tue, 24 Nov 2026 19:22:07 +1000
-Subject: [PATCH 8/9] lavapipe: Offer the RenkuOS surface.
+Subject: [PATCH 8/12] lavapipe: Offer the RenkuOS surface.
 
 With VK_USE_PLATFORM_RENKU, lavapipe counts as having a window system
 (LVP_USE_WSI_PLATFORM), which gives it VK_KHR_surface, VK_KHR_swapchain
@@ -1606,7 +1606,7 @@ index d40223f..a712fd9 100644
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: graywind <dev@clbuttic.dev>
 Date: Sat, 29 Nov 2026 16:45:00 +0000
-Subject: [PATCH 9/9] egl/haiku: fail eglInitialize when no screen is available
+Subject: [PATCH 9/12] egl/haiku: fail eglInitialize when no screen is available
 
 Generated-by: LLM
 
@@ -1650,3 +1650,1215 @@ index f2f75c0..f833e2e 100644
     if (_eglIsApiValid(EGL_OPENGL_API))
 -- 
 2.47.3
+
+
+From 00d0c160ee750c14ee2ed21395b175e5810e2e3f Mon Sep 17 00:00:00 2001
+From: graywind <dev@clbuttic.dev>
+Date: Sun, 29 Nov 2026 17:55:23 -0800
+Subject: [PATCH 10/12] panfrost: build on Haiku without DRM or LLVM
+
+Select the Haiku pan_kmod backend instead of the DRM ones, skip the
+perf library and virtio backend, guard the CLC/LLVM build path off,
+key the shader cache on the Mesa version when the platform has no ELF
+build-id, and declare the pan_kmod_ioctl stub used by the priority
+JM-context path.
+
+Generated-by: LLM
+Signed-off-by: graywind <dev@clbuttic.dev>
+---
+ meson.build                                   |  5 ++++-
+ src/gallium/drivers/panfrost/pan_disk_cache.c |  8 ++++++++
+ src/panfrost/lib/kmod/meson.build             | 13 ++++++++++---
+ src/panfrost/lib/kmod/pan_kmod.c              | 13 +++++++++++++
+ src/panfrost/lib/kmod/pan_kmod.h              |  8 ++++++++
+ src/panfrost/lib/kmod/pan_kmod_backend.h      |  2 ++
+ src/panfrost/meson.build                      |  4 +++-
+ 7 files changed, 48 insertions(+), 5 deletions(-)
+
+diff --git a/meson.build b/meson.build
+index 59d30c8..84a54a0 100644
+--- a/meson.build
++++ b/meson.build
+@@ -1023,7 +1023,10 @@ endif
+ with_driver_using_cl = [
+   with_gallium_iris, with_gallium_crocus, with_intel_vk, with_intel_hasvk,
+   with_gallium_asahi, with_asahi_vk, with_tools.contains('asahi'),
+-  with_gallium_panfrost, with_panfrost_vk,
++  # RenkuOS: panfrost's CLC path is only for the OpenCL frontend; the Haiku
++  # cross build has no LLVM in its sysroot, so omit it there.
++  with_gallium_panfrost and host_machine.system() != 'haiku',
++  with_panfrost_vk and host_machine.system() != 'haiku',
+   with_gallium_rusticl,
+   with_nouveau_vk, with_imagination_vk,
+   with_kosmickrisp_vk,
+diff --git a/src/gallium/drivers/panfrost/pan_disk_cache.c b/src/gallium/drivers/panfrost/pan_disk_cache.c
+index da71cdf..c88ed39 100644
+--- a/src/gallium/drivers/panfrost/pan_disk_cache.c
++++ b/src/gallium/drivers/panfrost/pan_disk_cache.c
+@@ -148,6 +148,7 @@ panfrost_disk_cache_init(struct panfrost_screen *screen)
+ #ifdef ENABLE_SHADER_CACHE
+    const char *renderer = screen->base.get_name(&screen->base);
+ 
++#if HAVE_BUILD_ID
+    const struct build_id_note *note =
+       build_id_find_nhdr_for_addr(panfrost_disk_cache_init);
+    assert(note && build_id_length(note) == BUILD_ID_EXPECTED_HASH_LENGTH); /* sha1 */
+@@ -157,6 +158,13 @@ panfrost_disk_cache_init(struct panfrost_screen *screen)
+ 
+    char timestamp[BLAKE3_HEX_LEN];
+    _mesa_sha1_format(timestamp, id_sha1);
++#else
++   /* No ELF build-id notes on this platform (Haiku). Include the Mesa
++    * version so a rebuilt driver invalidates the shader cache. */
++   char timestamp[64];
++   snprintf(timestamp, sizeof(timestamp), "no-build-id-%s",
++            PACKAGE_VERSION);
++#endif
+ 
+    /* Consider any flags affecting the compile when caching */
+    uint64_t driver_flags = screen->dev.debug;
+diff --git a/src/panfrost/lib/kmod/meson.build b/src/panfrost/lib/kmod/meson.build
+index 20ee6db..2289931 100644
+--- a/src/panfrost/lib/kmod/meson.build
++++ b/src/panfrost/lib/kmod/meson.build
+@@ -6,11 +6,18 @@ libpankmod_lib_link_with = []
+ libpankmod_lib_inc = []
+ libpankmod_lib_code = [
+   'pan_kmod.c',
+-  'panfrost_kmod.c',
+-  'panthor_kmod.c',
+ ]
+ 
+-if with_panfrost_vdrm
++if host_machine.system() == 'haiku'
++  libpankmod_lib_code += ['haiku_kmod.c']
++else
++  libpankmod_lib_code += [
++    'panfrost_kmod.c',
++    'panthor_kmod.c',
++  ]
++endif
++
++if with_panfrost_vdrm and host_machine.system() != 'haiku'
+   libpankmod_lib_inc += [inc_virtio_gpu, inc_virtio_vdrm, include_directories('virtio')]
+   libpankmod_lib_args += '-DHAVE_PANFROST_VDRM'
+   libpankmod_lib_link_with += libvdrm
+diff --git a/src/panfrost/lib/kmod/pan_kmod.c b/src/panfrost/lib/kmod/pan_kmod.c
+index 141bb49..66047a6 100644
+--- a/src/panfrost/lib/kmod/pan_kmod.c
++++ b/src/panfrost/lib/kmod/pan_kmod.c
+@@ -4,7 +4,9 @@
+  */
+ 
+ #include <string.h>
++#ifndef __HAIKU__
+ #include <xf86drm.h>
++#endif
+ 
+ #include "util/cache_ops.h"
+ #include "util/u_memory.h"
+@@ -12,8 +14,12 @@
+ #include "pan_kmod.h"
+ #include "pan_kmod_backend.h"
+ 
++#ifdef __HAIKU__
++extern const struct pan_kmod_ops haiku_kmod_ops;
++#else
+ extern const struct pan_kmod_ops panfrost_kmod_ops;
+ extern const struct pan_kmod_ops panthor_kmod_ops;
++#endif
+ #ifdef HAVE_PANFROST_VDRM
+ extern const struct pan_kmod_ops panfrost_virtio_gpu_ops;
+ extern const struct pan_kmod_ops panfrost_vpipe_ops;
+@@ -23,6 +29,12 @@ static const struct backend {
+    const char *name;
+    const struct pan_kmod_ops *ops;
+ } backends[] = {
++#ifdef __HAIKU__
++   {
++      "haiku",
++      &haiku_kmod_ops,
++   },
++#else
+    {
+       "panfrost",
+       &panfrost_kmod_ops,
+@@ -31,6 +43,7 @@ static const struct backend {
+       "panthor",
+       &panthor_kmod_ops,
+    },
++#endif
+ #ifdef HAVE_PANFROST_VDRM
+    {
+       "panfrost_virtio_gpu",
+diff --git a/src/panfrost/lib/kmod/pan_kmod.h b/src/panfrost/lib/kmod/pan_kmod.h
+index 31ddc32..0ffc38e 100644
+--- a/src/panfrost/lib/kmod/pan_kmod.h
++++ b/src/panfrost/lib/kmod/pan_kmod.h
+@@ -22,7 +22,9 @@
+ #include <fcntl.h>
+ #include <inttypes.h>
+ #include <unistd.h>
++#ifndef __HAIKU__
+ #include <xf86drm.h>
++#endif
+ 
+ #include "drm-uapi/drm.h"
+ 
+@@ -623,11 +625,17 @@ struct pan_kmod_dev {
+    void *user_priv;
+ };
+ 
++#ifndef __HAIKU__
+ #define pan_kmod_ioctl(fd, op, arg)                                          \
+    ({                                                                        \
+       PAN_TRACE_SCOPE(PAN_TRACE_LIB_KMOD, "pan_kmod_ioctl op=" #op);         \
+       drmIoctl(fd, op, arg);                                                 \
+    })
++#else
++/* Only the DRM-specific paths (priority JM contexts) use this on Haiku;
++ * the backend reports them unsupported at runtime. */
++int pan_kmod_ioctl(int fd, unsigned long request, void *arg);
++#endif
+ 
+ struct pan_kmod_dev *
+ pan_kmod_dev_create(int fd, uint32_t flags,
+diff --git a/src/panfrost/lib/kmod/pan_kmod_backend.h b/src/panfrost/lib/kmod/pan_kmod_backend.h
+index e53ae1a..bf15ffd 100644
+--- a/src/panfrost/lib/kmod/pan_kmod_backend.h
++++ b/src/panfrost/lib/kmod/pan_kmod_backend.h
+@@ -74,6 +74,7 @@ pan_kmod_vdrm_virtio_gpu_connect(int fd, uint32_t context_type)
+ }
+ #endif /* HAVE_PANFROST_VDRM */
+ 
++#ifndef __HAIKU__
+ static inline bool
+ pan_kmod_drm_drv_match(int fd, char *drv_name, struct pan_kmod_driver *drv_info)
+ {
+@@ -96,6 +97,7 @@ pan_kmod_drm_drv_match(int fd, char *drv_name, struct pan_kmod_driver *drv_info)
+    drmFreeVersion(version);
+    return ret;
+ }
++#endif /* !__HAIKU__ */
+ 
+ static inline int
+ pan_kmod_dev_init(struct pan_kmod_dev *dev, int fd, uint32_t flags,
+diff --git a/src/panfrost/meson.build b/src/panfrost/meson.build
+index 1e6f8b5..27b5ddb 100644
+--- a/src/panfrost/meson.build
++++ b/src/panfrost/meson.build
+@@ -47,7 +47,9 @@ endif
+ 
+ if with_gallium_panfrost or with_panfrost_vk
+    subdir('libpan')
+-   subdir('perf')
++   if host_machine.system() != 'haiku'
++      subdir('perf')
++   endif
+ endif
+ 
+ if with_panfrost_disassemble
+-- 
+2.56.1
+
+
+From d6958663ded76d3b527d60acd9654d703674ff67 Mon Sep 17 00:00:00 2001
+From: graywind <dev@clbuttic.dev>
+Date: Sun, 29 Nov 2026 17:55:23 -0800
+Subject: [PATCH 11/12] panfrost: fix Haiku driver teardown and BO CPU mapping
+ lifetime
+
+Initialise and destroy bo_map_lock around the BO lifetime, and on Haiku
+let the kernel own the CPU clone's lifetime: FREE removes the clone, so
+panfrost_bo_munmap must not unmap it (Mesa caches BOs across reference
+drops).
+
+Generated-by: LLM
+Signed-off-by: graywind <dev@clbuttic.dev>
+---
+ src/gallium/drivers/panfrost/pan_bo.c     | 7 +++++++
+ src/gallium/drivers/panfrost/pan_device.c | 2 ++
+ 2 files changed, 9 insertions(+)
+
+diff --git a/src/gallium/drivers/panfrost/pan_bo.c b/src/gallium/drivers/panfrost/pan_bo.c
+index 995224a..240f9ec 100644
+--- a/src/gallium/drivers/panfrost/pan_bo.c
++++ b/src/gallium/drivers/panfrost/pan_bo.c
+@@ -330,6 +330,13 @@ panfrost_bo_munmap(struct panfrost_bo *bo)
+    if (!bo->ptr.cpu)
+       return;
+ 
++#ifdef __HAIKU__
++   /* The kernel driver owns the clone and deletes it on FREE; the clone can
++    * outlive the BO handle while Mesa caches it, so do not unmap here. */
++   bo->ptr.cpu = NULL;
++   return;
++#endif
++
+    if (os_munmap((void *)(uintptr_t)bo->ptr.cpu, panfrost_bo_size(bo))) {
+       mesa_loge("munmap failed: %s", strerror(errno));
+       abort();
+diff --git a/src/gallium/drivers/panfrost/pan_device.c b/src/gallium/drivers/panfrost/pan_device.c
+index 1bb6348..989c5b0 100644
+--- a/src/gallium/drivers/panfrost/pan_device.c
++++ b/src/gallium/drivers/panfrost/pan_device.c
+@@ -80,6 +80,7 @@ panfrost_open_device(void *memctx, int fd, struct panfrost_device *dev)
+    util_sparse_array_init(&dev->bo_map, sizeof(struct panfrost_bo), 512);
+ 
+    pthread_mutex_init(&dev->bo_cache.lock, NULL);
++   pthread_mutex_init(&dev->bo_map_lock, NULL);
+    list_inithead(&dev->bo_cache.lru);
+ 
+    for (unsigned i = 0; i < ARRAY_SIZE(dev->bo_cache.buckets); ++i)
+@@ -144,6 +145,7 @@ panfrost_close_device(struct panfrost_device *dev)
+       panfrost_bo_unreference(dev->sample_positions);
+       panfrost_bo_cache_evict_all(dev);
+       pthread_mutex_destroy(&dev->bo_cache.lock);
++      pthread_mutex_destroy(&dev->bo_map_lock);
+       util_sparse_array_finish(&dev->bo_map);
+    }
+ 
+-- 
+2.56.1
+
+
+From 7f4b145cda63d541bce8d0efbd3d5537bc65806d Mon Sep 17 00:00:00 2001
+From: graywind <dev@clbuttic.dev>
+Date: Sun, 29 Nov 2026 17:55:23 -0800
+Subject: [PATCH 12/12] panfrost: add the Haiku pan_kmod backend on the v0 kernel
+ ABI
+
+Implement pan_kmod against RenkuOS's private v0 ioctl ABI on
+/dev/gpu/mali: device and VM creation, driver-assigned AUTO_VA binds,
+page-backed BOs with optional CPU clones, synchronous submission of the
+job chain, ranged cache sync, and submit-time cache maintenance from
+drm_panfrost_submit.bo_handles. GPU-only buffers are allocated without a
+CPU clone; priority JM contexts report unsupported.
+
+Generated-by: LLM
+Signed-off-by: graywind <dev@clbuttic.dev>
+---
+ src/panfrost/lib/kmod/haiku_kmod.c     | 776 +++++++++++++++++++++++++
+ src/panfrost/lib/kmod/haiku_mali_abi.h | 127 ++++
+ 2 files changed, 903 insertions(+)
+ create mode 100644 src/panfrost/lib/kmod/haiku_kmod.c
+ create mode 100644 src/panfrost/lib/kmod/haiku_mali_abi.h
+
+diff --git a/src/panfrost/lib/kmod/haiku_kmod.c b/src/panfrost/lib/kmod/haiku_kmod.c
+new file mode 100644
+index 0000000..000981e
+--- /dev/null
++++ b/src/panfrost/lib/kmod/haiku_kmod.c
+@@ -0,0 +1,776 @@
++/*
++ * Copyright 2026 RenkuOS contributors
++ * SPDX-License-Identifier: MIT
++ *
++ * Haiku pan_kmod backend (M3): the native /dev/gpu/mali interface.
++ *
++ * Built only on Haiku, replacing Mesa's DRM kmod backends. The v0 ioctl ABI
++ * is the kernel driver's private interface (ADR 0008): page-backed BOs with
++ * driver-assigned GPU virtual addresses, ranged cache sync, synchronous job
++ * submission with a watchdog, and a single address space per open.
++ *
++ * Downstream RenkuOS patch; not for upstream Mesa.
++ */
++
++#include <errno.h>
++#include <fcntl.h>
++#include <stdbool.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/ioctl.h>
++#include <sys/mman.h>
++
++#include "drm-uapi/panfrost_drm.h"
++
++#include "panfrost_kmod.h"
++#include "pan_kmod_backend.h"
++
++#include "util/macros.h"
++#include "util/u_sync_provider.h"
++
++#include "haiku_mali_abi.h"
++
++/* The v0 ABI has no DRM ioctls. Only panfrost's priority JM contexts use
++ * pan_kmod_ioctl on Haiku; report them unsupported instead of pretending. */
++int
++pan_kmod_ioctl(int fd, unsigned long request, void *arg)
++{
++   (void) fd;
++   (void) request;
++   (void) arg;
++   errno = EOPNOTSUPP;
++   return -1;
++}
++
++struct haiku_kmod_dev;
++
++struct haiku_kmod_bo {
++   struct pan_kmod_bo base;
++   struct haiku_kmod_bo *next;
++   uint32_t abi_handle;
++   uint64_t gpu_va;
++   uint64_t map_address;
++};
++
++struct haiku_kmod_vm {
++   struct pan_kmod_vm base;
++};
++
++struct haiku_kmod_dev {
++   struct pan_kmod_dev base;
++   struct util_sync_provider sync;
++   struct haiku_kmod_bo *bos;
++   uint32_t vm_handle;
++   uint64_t va_base;
++   uint64_t va_size;
++};
++
++/* Sync provider: the kernel submits synchronously, so every fence is already
++ * signalled by the time userspace can wait on it. */
++static int
++haiku_sync_create(struct util_sync_provider *provider, uint32_t flags,
++                  uint32_t *handle)
++{
++   (void) provider;
++   (void) flags;
++   *handle = 1;
++   return 0;
++}
++
++static int
++haiku_sync_destroy(struct util_sync_provider *provider, uint32_t handle)
++{
++   (void) provider;
++   (void) handle;
++   return 0;
++}
++
++static int
++haiku_sync_handle_to_fd(struct util_sync_provider *provider, uint32_t handle,
++                        int *out_obj_fd)
++{
++   (void) provider;
++   (void) handle;
++   (void) out_obj_fd;
++   return -1;
++}
++
++static int
++haiku_sync_fd_to_handle(struct util_sync_provider *provider, int obj_fd,
++                        uint32_t *handle)
++{
++   (void) provider;
++   (void) obj_fd;
++   (void) handle;
++   return -1;
++}
++
++static int
++haiku_sync_import_sync_file(struct util_sync_provider *provider,
++                            uint32_t handle, int sync_file_fd)
++{
++   (void) provider;
++   (void) handle;
++   (void) sync_file_fd;
++   return -1;
++}
++
++static int
++haiku_sync_export_sync_file(struct util_sync_provider *provider,
++                            uint32_t handle, int *out_sync_file_fd)
++{
++   (void) provider;
++   (void) handle;
++   (void) out_sync_file_fd;
++   return -1;
++}
++
++static int
++haiku_sync_wait(struct util_sync_provider *provider, uint32_t *handles,
++                unsigned num_handles, int64_t timeout_nsec, unsigned flags,
++                uint32_t *first_signaled)
++{
++   (void) provider;
++   (void) handles;
++   (void) num_handles;
++   (void) timeout_nsec;
++   (void) flags;
++   if (first_signaled)
++      *first_signaled = 0;
++   return 0;
++}
++
++static int
++haiku_sync_reset(struct util_sync_provider *provider, const uint32_t *handles,
++                 uint32_t handle_count)
++{
++   (void) provider;
++   (void) handles;
++   (void) handle_count;
++   return 0;
++}
++
++static int
++haiku_sync_signal(struct util_sync_provider *provider, const uint32_t *handles,
++                  uint32_t handle_count)
++{
++   (void) provider;
++   (void) handles;
++   (void) handle_count;
++   return 0;
++}
++
++static int
++haiku_sync_timeline_signal(struct util_sync_provider *provider,
++                           const uint32_t *handles, uint64_t *points,
++                           uint32_t handle_count)
++{
++   (void) provider;
++   (void) handles;
++   (void) points;
++   (void) handle_count;
++   return 0;
++}
++
++static int
++haiku_sync_timeline_wait(struct util_sync_provider *provider,
++                         uint32_t *handles, uint64_t *points,
++                         unsigned num_handles, int64_t timeout_nsec,
++                         unsigned flags, uint32_t *first_signaled)
++{
++   (void) provider;
++   (void) handles;
++   (void) points;
++   (void) num_handles;
++   (void) timeout_nsec;
++   (void) flags;
++   if (first_signaled)
++      *first_signaled = 0;
++   return 0;
++}
++
++static int
++haiku_sync_query(struct util_sync_provider *provider, uint32_t *handles,
++                 uint64_t *points, uint32_t handle_count, uint32_t flags)
++{
++   (void) provider;
++   (void) handles;
++   (void) points;
++   (void) handle_count;
++   (void) flags;
++   return 0;
++}
++
++static int
++haiku_sync_transfer(struct util_sync_provider *provider, uint32_t dst_handle,
++                    uint64_t dst_point, uint32_t src_handle,
++                    uint64_t src_point, uint32_t flags)
++{
++   (void) provider;
++   (void) dst_handle;
++   (void) dst_point;
++   (void) src_handle;
++   (void) src_point;
++   (void) flags;
++   return 0;
++}
++
++static void
++haiku_sync_finalize(struct util_sync_provider *provider)
++{
++   (void) provider;
++}
++
++static struct util_sync_provider *
++haiku_sync_clone(struct util_sync_provider *provider)
++{
++   return provider;
++}
++
++static void
++haiku_sync_provider_init(struct util_sync_provider *provider)
++{
++   *provider = (struct util_sync_provider) {
++      .create = haiku_sync_create,
++      .destroy = haiku_sync_destroy,
++      .handle_to_fd = haiku_sync_handle_to_fd,
++      .fd_to_handle = haiku_sync_fd_to_handle,
++      .import_sync_file = haiku_sync_import_sync_file,
++      .export_sync_file = haiku_sync_export_sync_file,
++      .wait = haiku_sync_wait,
++      .reset = haiku_sync_reset,
++      .signal = haiku_sync_signal,
++      .timeline_signal = haiku_sync_timeline_signal,
++      .timeline_wait = haiku_sync_timeline_wait,
++      .query = haiku_sync_query,
++      .transfer = haiku_sync_transfer,
++      .finalize = haiku_sync_finalize,
++      .clone = haiku_sync_clone,
++   };
++}
++
++/* Device and object operations. */
++static struct pan_kmod_dev *
++haiku_kmod_dev_create(int fd, uint32_t flags,
++                      const struct pan_kmod_allocator *allocator);
++static void
++haiku_kmod_dev_destroy(struct pan_kmod_dev *dev);
++static struct pan_kmod_va_range
++haiku_kmod_dev_query_user_va_range(const struct pan_kmod_dev *dev);
++static struct pan_kmod_bo *
++haiku_kmod_bo_alloc(struct pan_kmod_dev *dev,
++                    struct pan_kmod_vm *exclusive_vm, uint64_t size,
++                    uint32_t flags);
++static struct pan_kmod_bo *
++haiku_kmod_bo_import(struct pan_kmod_dev *dev, int fd);
++static int
++haiku_kmod_bo_export(struct pan_kmod_bo *bo);
++static void
++haiku_kmod_bo_free(struct pan_kmod_bo *bo);
++static void *
++haiku_kmod_bo_mmap(struct pan_kmod_bo *bo, int prot, int flags,
++                   void *host_addr);
++static int
++haiku_kmod_flush_bo_map_syncs(struct pan_kmod_dev *dev);
++static bool
++haiku_kmod_bo_wait(struct pan_kmod_bo *bo, int64_t timeout_ns,
++                   bool for_read_only_access);
++static void
++haiku_kmod_bo_make_evictable(struct pan_kmod_bo *bo);
++static bool
++haiku_kmod_bo_make_unevictable(struct pan_kmod_bo *bo);
++static struct pan_kmod_vm *
++haiku_kmod_vm_create(struct pan_kmod_dev *dev, uint32_t flags,
++                     uint64_t va_start, uint64_t va_range);
++static void
++haiku_kmod_vm_destroy(struct pan_kmod_vm *vm);
++static int
++haiku_kmod_vm_bind(struct pan_kmod_vm *vm, enum pan_kmod_vm_op_mode mode,
++                   struct pan_kmod_vm_op *ops, uint32_t op_count);
++static enum pan_kmod_vm_state
++haiku_kmod_vm_query_state(struct pan_kmod_vm *vm);
++static uint64_t
++haiku_kmod_query_timestamp(const struct pan_kmod_dev *dev);
++static void
++haiku_kmod_bo_set_label(struct pan_kmod_dev *dev, struct pan_kmod_bo *bo,
++                        const char *label);
++
++const struct pan_kmod_ops haiku_kmod_ops = {
++   .dev_create = haiku_kmod_dev_create,
++   .dev_destroy = haiku_kmod_dev_destroy,
++   .dev_query_user_va_range = haiku_kmod_dev_query_user_va_range,
++   .bo_alloc = haiku_kmod_bo_alloc,
++   .bo_free = haiku_kmod_bo_free,
++   .bo_import = haiku_kmod_bo_import,
++   .bo_export = haiku_kmod_bo_export,
++   .bo_mmap = haiku_kmod_bo_mmap,
++   .flush_bo_map_syncs = haiku_kmod_flush_bo_map_syncs,
++   .bo_wait = haiku_kmod_bo_wait,
++   .bo_make_evictable = haiku_kmod_bo_make_evictable,
++   .bo_make_unevictable = haiku_kmod_bo_make_unevictable,
++   .vm_create = haiku_kmod_vm_create,
++   .vm_destroy = haiku_kmod_vm_destroy,
++   .vm_bind = haiku_kmod_vm_bind,
++   .vm_query_state = haiku_kmod_vm_query_state,
++   .query_timestamp = haiku_kmod_query_timestamp,
++   .bo_set_label = haiku_kmod_bo_set_label,
++};
++
++static struct pan_kmod_dev *
++haiku_kmod_dev_create(int fd, uint32_t flags,
++                      const struct pan_kmod_allocator *allocator)
++{
++   if (fd < 0)
++      return NULL;
++
++   struct haiku_kmod_dev *hdev = pan_kmod_alloc(allocator, sizeof(*hdev));
++   if (!hdev)
++      return NULL;
++
++   /* Creating the VM brings the GPU up in the kernel driver, so the identity
++    * query below has a powered device to read. */
++   struct mali_vm_create vm = { .flags = 0 };
++   if (ioctl(fd, MALI_IOCTL_VM_CREATE, &vm, sizeof(vm)) != 0) {
++      pan_kmod_free(allocator, hdev);
++      return NULL;
++   }
++
++   struct mali_abi_version version = { .major = MALI_ABI_MAJOR };
++   if (ioctl(fd, MALI_IOCTL_VERSION, &version, sizeof(version)) != 0
++       || version.major != MALI_ABI_MAJOR) {
++      struct mali_vm_destroy destroy = { .handle = vm.handle };
++      ioctl(fd, MALI_IOCTL_VM_DESTROY, &destroy, sizeof(destroy));
++      pan_kmod_free(allocator, hdev);
++      return NULL;
++   }
++
++   const struct pan_kmod_driver driver = {
++      .version = { .major = 1, .minor = 6 },
++   };
++
++   haiku_sync_provider_init(&hdev->sync);
++
++   if (pan_kmod_dev_init(&hdev->base, fd, flags, &driver, allocator,
++                         &haiku_kmod_ops, &hdev->sync) != 0) {
++      struct mali_vm_destroy destroy = { .handle = vm.handle };
++      ioctl(fd, MALI_IOCTL_VM_DESTROY, &destroy, sizeof(destroy));
++      pan_kmod_free(allocator, hdev);
++      return NULL;
++   }
++
++   hdev->vm_handle = vm.handle;
++   hdev->va_base = version.va_base;
++   hdev->va_size = version.va_size;
++
++   struct pan_kmod_dev_props *props = &hdev->base.props;
++   memset(props, 0, sizeof(*props));
++   props->gpu_id = version.gpu_id;
++   props->shader_present = 0xf;
++   props->tiler_features = 0x00000809;
++   props->mem_features = 0x00000001;
++   props->mmu_features = 0x00002830;
++   props->l2_features = 0x07120206;
++   props->texture_features[0] = 0x01ffffde;
++   props->texture_features[1] = 0x0000ffff;
++   props->texture_features[2] = 0x9f81ffff;
++   props->texture_features[3] = 0;
++   props->max_threads_per_core = 256;
++   props->max_threads_per_wg = 256;
++   props->max_tasks_per_core = 10;
++   props->num_registers_per_core = 1024;
++   props->max_tls_instance_per_core = 256;
++   props->gpu_can_query_timestamp = false;
++   props->timestamp_device_coherent = false;
++   props->is_io_coherent = false;
++   props->allowed_group_priorities_mask =
++      PAN_KMOD_GROUP_ALLOW_PRIORITY_LOW |
++      PAN_KMOD_GROUP_ALLOW_PRIORITY_MEDIUM |
++      PAN_KMOD_GROUP_ALLOW_PRIORITY_HIGH;
++   props->supported_bo_flags =
++      PAN_KMOD_BO_FLAG_EXECUTABLE | PAN_KMOD_BO_FLAG_NO_MMAP |
++      PAN_KMOD_BO_FLAG_WB_MMAP;
++   props->pgsize_bitmap = PAN_PGSIZE_4K;
++
++   return &hdev->base;
++}
++
++static void
++haiku_kmod_dev_destroy(struct pan_kmod_dev *dev)
++{
++   struct haiku_kmod_dev *hdev = container_of(dev, struct haiku_kmod_dev, base);
++
++   if (hdev->vm_handle != 0) {
++      struct mali_vm_destroy destroy = { .handle = hdev->vm_handle };
++      ioctl(dev->fd, MALI_IOCTL_VM_DESTROY, &destroy, sizeof(destroy));
++      hdev->vm_handle = 0;
++   }
++
++   /* pan_kmod_dev_cleanup() closes the fd when PAN_KMOD_DEV_FLAG_OWNS_FD is
++    * set; the caller keeps ownership otherwise. */
++   pan_kmod_dev_cleanup(&hdev->base);
++   pan_kmod_free(hdev->base.allocator, hdev);
++}
++
++static struct pan_kmod_va_range
++haiku_kmod_dev_query_user_va_range(const struct pan_kmod_dev *dev)
++{
++   const struct haiku_kmod_dev *hdev =
++      container_of(dev, const struct haiku_kmod_dev, base);
++
++   return (struct pan_kmod_va_range){
++      .start = hdev->va_base,
++      .size = hdev->va_size,
++   };
++}
++
++static struct pan_kmod_bo *
++haiku_kmod_bo_alloc(struct pan_kmod_dev *dev,
++                    struct pan_kmod_vm *exclusive_vm, uint64_t size,
++                    uint32_t flags)
++{
++   struct haiku_kmod_dev *hdev = container_of(dev, struct haiku_kmod_dev, base);
++
++   (void) exclusive_vm;
++
++   if (size == 0)
++      size = 4096;
++
++   struct haiku_kmod_bo *bo = pan_kmod_dev_alloc(dev, sizeof(*bo));
++   if (!bo)
++      return NULL;
++
++   struct mali_bo_alloc alloc = {
++      .size = size,
++      .flags = MALI_BO_CPU_READ | MALI_BO_CPU_WRITE | MALI_BO_GPU_READ
++         | MALI_BO_GPU_WRITE | MALI_BO_CACHED
++         | ((flags & PAN_KMOD_BO_FLAG_EXECUTABLE) ? MALI_BO_EXEC : 0)
++         | ((flags & PAN_KMOD_BO_FLAG_NO_MMAP) ? MALI_BO_NO_CPU_MAP : 0),
++      .vm = hdev->vm_handle,
++   };
++   if (ioctl(dev->fd, MALI_IOCTL_ALLOC, &alloc, sizeof(alloc)) != 0) {
++      pan_kmod_dev_free(dev, bo);
++      return NULL;
++   }
++
++   bo->abi_handle = alloc.handle;
++   bo->gpu_va = alloc.gpu_va;
++   bo->map_address = alloc.map_address;
++
++   pan_kmod_bo_init(&bo->base, dev, exclusive_vm, size, flags, alloc.handle);
++   bo->next = hdev->bos;
++   hdev->bos = bo;
++   return &bo->base;
++}
++
++static struct pan_kmod_bo *
++haiku_kmod_bo_import(struct pan_kmod_dev *dev, int fd)
++{
++   (void) dev;
++   (void) fd;
++   return NULL;
++}
++
++static int
++haiku_kmod_bo_export(struct pan_kmod_bo *bo)
++{
++   (void) bo;
++   return -1;
++}
++
++static void
++haiku_kmod_bo_free(struct pan_kmod_bo *bo)
++{
++   struct haiku_kmod_bo *hbo = container_of(bo, struct haiku_kmod_bo, base);
++   struct haiku_kmod_dev *hdev =
++      container_of(bo->dev, struct haiku_kmod_dev, base);
++
++   for (struct haiku_kmod_bo **link = &hdev->bos; *link != NULL;
++        link = &(*link)->next) {
++      if (*link == hbo) {
++         *link = hbo->next;
++         break;
++      }
++   }
++
++   struct mali_bo_free release = { .handle = hbo->abi_handle };
++   ioctl(bo->dev->fd, MALI_IOCTL_FREE, &release, sizeof(release));
++
++   pan_kmod_bo_cleanup(bo);
++   pan_kmod_dev_free(bo->dev, hbo);
++}
++
++static void *
++haiku_kmod_bo_mmap(struct pan_kmod_bo *bo, int prot, int flags,
++                   void *host_addr)
++{
++   struct haiku_kmod_bo *hbo = container_of(bo, struct haiku_kmod_bo, base);
++
++   (void) prot;
++   (void) flags;
++
++   if (host_addr != NULL)
++      return MAP_FAILED;
++
++   return (void *)(uintptr_t)hbo->map_address;
++}
++
++static int
++haiku_kmod_flush_bo_map_syncs(struct pan_kmod_dev *dev)
++{
++   int ret = 0;
++
++   util_dynarray_foreach(&dev->pending_bo_syncs.array,
++                         struct pan_kmod_deferred_bo_sync, sync) {
++      struct haiku_kmod_bo *hbo =
++         container_of(sync->bo, struct haiku_kmod_bo, base);
++
++      struct mali_bo_sync request = {
++         .handle = hbo->abi_handle,
++         .flags = sync->type == PAN_KMOD_BO_SYNC_CPU_CACHE_FLUSH
++            ? MALI_SYNC_TO_DEVICE
++            : MALI_SYNC_BOTH,
++         .offset = sync->start,
++         .size = sync->size,
++      };
++      if (ioctl(dev->fd, MALI_IOCTL_SYNC, &request, sizeof(request)) != 0)
++         ret = -EIO;
++   }
++
++   return ret;
++}
++
++static bool
++haiku_kmod_bo_wait(struct pan_kmod_bo *bo, int64_t timeout_ns,
++                   bool for_read_only_access)
++{
++   (void) bo;
++   (void) timeout_ns;
++   (void) for_read_only_access;
++
++   /* Submission is synchronous in the kernel, so a completed submit has
++    * already made the BO idle. */
++   return true;
++}
++
++static void
++haiku_kmod_bo_make_evictable(struct pan_kmod_bo *bo)
++{
++   (void) bo;
++}
++
++static bool
++haiku_kmod_bo_make_unevictable(struct pan_kmod_bo *bo)
++{
++   (void) bo;
++   return true;
++}
++
++static struct pan_kmod_vm *
++haiku_kmod_vm_create(struct pan_kmod_dev *dev, uint32_t flags,
++                     uint64_t va_start, uint64_t va_range)
++{
++   struct haiku_kmod_dev *hdev = container_of(dev, struct haiku_kmod_dev, base);
++
++   (void) va_start;
++   (void) va_range;
++
++   if (hdev->vm_handle == 0)
++      return NULL;
++
++   struct haiku_kmod_vm *vm = pan_kmod_dev_alloc(dev, sizeof(*vm));
++   if (!vm)
++      return NULL;
++
++   pan_kmod_vm_init(&vm->base, dev, hdev->vm_handle, flags);
++   return &vm->base;
++}
++
++static void
++haiku_kmod_vm_destroy(struct pan_kmod_vm *vm)
++{
++   struct haiku_kmod_dev *hdev =
++      container_of(vm->dev, struct haiku_kmod_dev, base);
++
++   struct mali_vm_destroy destroy = { .handle = vm->handle };
++   if (vm->handle != 0)
++      ioctl(vm->dev->fd, MALI_IOCTL_VM_DESTROY, &destroy, sizeof(destroy));
++
++   if (hdev->vm_handle == vm->handle)
++      hdev->vm_handle = 0;
++
++   pan_kmod_vm_cleanup(vm);
++   pan_kmod_dev_free(vm->dev, container_of(vm, struct haiku_kmod_vm, base));
++}
++
++static int
++haiku_kmod_vm_bind(struct pan_kmod_vm *vm, enum pan_kmod_vm_op_mode mode,
++                   struct pan_kmod_vm_op *ops, uint32_t op_count)
++{
++   if (mode == PAN_KMOD_VM_OP_MODE_ASYNC)
++      return -EOPNOTSUPP;
++
++   for (uint32_t i = 0; i < op_count; i++) {
++      if (ops[i].signal.count != 0 || ops[i].wait.count != 0)
++         return -EOPNOTSUPP;
++
++      switch (ops[i].type) {
++      case PAN_KMOD_VM_OP_TYPE_MAP: {
++         struct haiku_kmod_bo *hbo =
++            container_of(ops[i].map.bo, struct haiku_kmod_bo, base);
++
++         /* The v0 ABI maps whole BOs at the address chosen by the driver. */
++         if (ops[i].map.bo_offset != 0
++             || ops[i].va.size != hbo->base.size)
++            return -EINVAL;
++
++         if (ops[i].va.start == PAN_KMOD_VM_MAP_AUTO_VA)
++            ops[i].va.start = hbo->gpu_va;
++         else if (ops[i].va.start != hbo->gpu_va)
++            return -EINVAL;
++         break;
++      }
++      case PAN_KMOD_VM_OP_TYPE_UNMAP:
++         /* FREE performs the unmap; there is nothing to do here. */
++         break;
++      case PAN_KMOD_VM_OP_TYPE_SYNC_ONLY:
++         break;
++      default:
++         return -EINVAL;
++      }
++   }
++
++   (void) vm;
++   return 0;
++}
++
++static enum pan_kmod_vm_state
++haiku_kmod_vm_query_state(struct pan_kmod_vm *vm)
++{
++   (void) vm;
++   return PAN_KMOD_VM_USABLE;
++}
++
++static uint64_t
++haiku_kmod_query_timestamp(const struct pan_kmod_dev *dev)
++{
++   (void) dev;
++   return 0;
++}
++
++static void
++haiku_kmod_bo_set_label(struct pan_kmod_dev *dev, struct pan_kmod_bo *bo,
++                        const char *label)
++{
++   (void) dev;
++   (void) bo;
++   (void) label;
++}
++
++int
++panfrost_kmod_submit(struct pan_kmod_dev *pan_kdev,
++                     struct drm_panfrost_submit *submit)
++{
++   struct haiku_kmod_dev *hdev =
++      container_of(pan_kdev, struct haiku_kmod_dev, base);
++
++   if (submit == NULL || submit->jc == 0)
++      return -EINVAL;
++   if (hdev->vm_handle == 0)
++      return -ENODEV;
++
++   struct mali_submit args = {
++      .vm = hdev->vm_handle,
++      .flags = 0,
++      .chain_va = submit->jc,
++      .timeout_ns = 1000000000ull,
++   };
++
++   /* Temporary bring-up aid: show the first 64 bytes of the chain. */
++   for (struct haiku_kmod_bo *hbo = hdev->bos;
++        hbo != NULL && getenv("HAIKU_KMOD_DUMP") != NULL; hbo = hbo->next) {
++      if (submit->jc >= hbo->gpu_va
++          && submit->jc < hbo->gpu_va + hbo->base.size) {
++         const uint32_t *words = (const uint32_t *)(uintptr_t)(
++            hbo->map_address + (submit->jc - hbo->gpu_va));
++         char line[1024];
++         int pos = 0;
++         for (unsigned i = 0; i < 16; i++)
++            pos += snprintf(line + pos, sizeof(line) - pos, " %08x",
++                            words[i]);
++         mesa_loge("mali chain %#" PRIx64 ":%s", (uint64_t)submit->jc, line);
++
++         const uint32_t *base = (const uint32_t *)(uintptr_t)
++            hbo->map_address;
++         pos = 0;
++         for (unsigned i = 0; i < 64; i++)
++            pos += snprintf(line + pos, sizeof(line) - pos, " %08x",
++                            base[i]);
++         mesa_loge("mali bo %#" PRIx64 ":%s", (uint64_t)hbo->gpu_va, line);
++         break;
++      }
++   }
++
++   /* Gallium panfrost relies on the KMD to do cache maintenance from the
++    * BO list, as the DRM submit does. Clean the job's BOs before the GPU
++    * reads them, then invalidate after it has written them. */
++   const uint32_t *handles =
++      (const uint32_t *)(uintptr_t)submit->bo_handles;
++   const uint32_t handle_count =
++      submit->bo_handles != 0 ? submit->bo_handle_count : 0;
++
++   uint32_t chain_handle = 0;
++   for (struct haiku_kmod_bo *hbo = hdev->bos; hbo != NULL; hbo = hbo->next) {
++      if (submit->jc >= hbo->gpu_va
++          && submit->jc < hbo->gpu_va + hbo->base.size) {
++         chain_handle = hbo->abi_handle;
++         break;
++      }
++   }
++   if (chain_handle != 0) {
++      struct mali_bo_sync sync = {
++         .handle = chain_handle,
++         .flags = MALI_SYNC_TO_DEVICE,
++      };
++      ioctl(pan_kdev->fd, MALI_IOCTL_SYNC, &sync, sizeof(sync));
++   }
++
++   for (uint32_t i = 0; i < handle_count; i++) {
++      struct mali_bo_sync sync = {
++         .handle = handles[i],
++         .flags = MALI_SYNC_TO_DEVICE,
++      };
++      ioctl(pan_kdev->fd, MALI_IOCTL_SYNC, &sync, sizeof(sync));
++   }
++
++   int submit_result = ioctl(pan_kdev->fd, MALI_IOCTL_SUBMIT, &args,
++                             sizeof(args));
++
++   if (submit_result == 0) {
++      if (chain_handle != 0) {
++         struct mali_bo_sync sync = {
++            .handle = chain_handle,
++            .flags = MALI_SYNC_FROM_DEVICE,
++         };
++         ioctl(pan_kdev->fd, MALI_IOCTL_SYNC, &sync, sizeof(sync));
++      }
++      for (uint32_t i = 0; i < handle_count; i++) {
++         struct mali_bo_sync sync = {
++            .handle = handles[i],
++            .flags = MALI_SYNC_FROM_DEVICE,
++         };
++         ioctl(pan_kdev->fd, MALI_IOCTL_SYNC, &sync, sizeof(sync));
++      }
++   }
++
++   if (submit_result != 0) {
++      mesa_loge("mali submit: chain %#" PRIx64 " reqs %#x failed, "
++                "job status %#x",
++                (uint64_t)submit->jc, submit->requirements, args.status);
++      return -errno;
++   }
++
++   /* The job status register is zero on completion; any other value is a
++    * GPU fault the kernel already stopped and reported. */
++   return args.status == 0 ? 0 : -EIO;
++}
+diff --git a/src/panfrost/lib/kmod/haiku_mali_abi.h b/src/panfrost/lib/kmod/haiku_mali_abi.h
+new file mode 100644
+index 0000000..0572afa
+--- /dev/null
++++ b/src/panfrost/lib/kmod/haiku_mali_abi.h
+@@ -0,0 +1,127 @@
++/*
++ * Copyright 2026, The RenkuOS authors.
++ * Distributed under the terms of the MIT License.
++ *
++ * SPDX-License-Identifier: MIT
++ *
++ * Private v0 ioctl ABI for the RenkuOS Mali-T860 driver. This is a spike
++ * interface: it is versioned and documented, but it is not yet a stable
++ * interface. See ADR 0008 and the GPU bring-up handoff.
++ */
++#ifndef MALI_ABI_H
++#define MALI_ABI_H
++
++#include <OS.h>
++#include <SupportDefs.h>
++
++
++#define MALI_ABI_MAJOR		0
++#define MALI_ABI_MINOR		4
++
++#define MALI_ABI_MAGIC		0x4d414c49u		/* 'MALI' */
++
++enum {
++	MALI_IOCTL_VERSION = MALI_ABI_MAGIC,
++	MALI_IOCTL_VM_CREATE,
++	MALI_IOCTL_VM_DESTROY,
++	MALI_IOCTL_ALLOC,
++	MALI_IOCTL_FREE,
++	MALI_IOCTL_SYNC,
++	MALI_IOCTL_SUBMIT,
++	MALI_IOCTL_FENCE_WAIT
++};
++
++/* Buffer object flags. Unknown bits are rejected. */
++#define MALI_BO_CPU_READ	(1u << 0)
++#define MALI_BO_CPU_WRITE	(1u << 1)
++#define MALI_BO_GPU_READ	(1u << 2)
++#define MALI_BO_GPU_WRITE	(1u << 3)
++#define MALI_BO_CACHED		(1u << 4)
++#define MALI_BO_EXEC		(1u << 5)	/* GPU may execute code from it */
++/* The caller's clone mapping is owned by the driver: FREE deletes it.
++ * MALI_BO_NO_CPU_MAP skips creating it at all (GPU-only buffers). */
++#define MALI_BO_NO_CPU_MAP	(1u << 6)	/* do not clone into the caller */
++#define MALI_BO_ALL_FLAGS	(MALI_BO_CPU_READ | MALI_BO_CPU_WRITE \
++								| MALI_BO_GPU_READ | MALI_BO_GPU_WRITE \
++								| MALI_BO_CACHED | MALI_BO_EXEC \
++								| MALI_BO_NO_CPU_MAP)
++
++/* Device capabilities. */
++#define MALI_CAP_PAGE_BACKED	(1u << 0)
++#define MALI_CAP_SYNC_RANGE	(1u << 1)
++#define MALI_CAP_SUBMIT		(1u << 2)
++
++/* Sync flags: clean before the GPU reads, invalidate after it writes. */
++#define MALI_SYNC_TO_DEVICE	(1u << 0)
++#define MALI_SYNC_FROM_DEVICE	(1u << 1)
++#define MALI_SYNC_BOTH		(MALI_SYNC_TO_DEVICE | MALI_SYNC_FROM_DEVICE)
++#define MALI_SYNC_ALL_FLAGS	(MALI_SYNC_BOTH)
++
++/* All ioctls copy this header first; both sides must agree on the version. */
++struct mali_abi_version {
++	uint32	major;			/* in/out: MALI_ABI_MAJOR */
++	uint32	minor;			/* out */
++	uint32	gpu_id;
++	uint32	caps;
++	uint64	max_bo_size;
++	uint64	va_base;
++	uint64	va_size;
++	uint32	max_bo_count;
++	uint32	reserved[3];
++};
++
++struct mali_vm_create {
++	uint32	flags;			/* in: must be 0 */
++	uint32	handle;			/* out */
++	uint32	reserved[2];
++};
++
++struct mali_vm_destroy {
++	uint32	handle;
++	uint32	reserved[3];
++};
++
++struct mali_bo_alloc {
++	uint64	size;			/* in: rounded up to a page */
++	uint32	flags;			/* in: MALI_BO_* */
++	uint32	vm;				/* in: VM handle */
++	uint32	handle;			/* out */
++	uint32	reserved0;
++	uint64	gpu_va;			/* out */
++	uint64	map_address;	/* out: cloned area address */
++	uint64	map_size;		/* out */
++	area_id	map_area;		/* out: cloned area id */
++	uint32	reserved[3];
++};
++
++struct mali_bo_free {
++	uint32	handle;
++	uint32	reserved[3];
++};
++
++struct mali_bo_sync {
++	uint32	handle;
++	uint32	flags;			/* MALI_SYNC_* */
++	uint64	offset;
++	uint64	size;			/* 0 = to the end of the BO */
++	uint32	reserved[2];
++};
++
++struct mali_submit {
++	uint32	vm;				/* in: VM handle */
++	uint32	flags;			/* in: must be 0 */
++	uint64	chain_va;		/* in: 64-byte aligned GPU VA in a BO */
++	uint64	timeout_ns;		/* in: 0 = default */
++	uint32	fence;			/* out */
++	uint32	status;			/* out: job status register */
++	uint32	reserved[2];
++};
++
++struct mali_fence_wait {
++	uint32	fence;			/* in: fence handle; consumed on success */
++	uint32	flags;			/* in: must be 0 */
++	uint64	timeout_ns;
++	uint32	reserved[2];
++};
++
++#endif	/* MALI_ABI_H */
+-- 
+2.56.1
+
