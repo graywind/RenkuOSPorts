@@ -36,6 +36,11 @@ if [ -e /boot/home/haikuporter.tar ]; then
 fi
 HP=/boot/home/haikuporter/haikuporter.py
 [ -f $HP ] || { mark "no haikuporter"; mark "end $(date +%s)"; exit 1; }
+# Haiku's runtime_loader treats LIBRARY_PATH as the complete search path, and
+# HaikuPorter passes it through to recipe builds. A recipe that appends its
+# build dir to an unset LIBRARY_PATH then hides /boot/system/lib; llvm21's
+# cmake exits 3 with a missing libnghttp2 that way.
+export LIBRARY_PATH=/boot/system/lib
 PY=/boot/system/bin/python3.14
 $PY -c 'import zlib, lzma, bz2, ssl' 2> /dev/null ||
 	{ mark "no full python"; mark "end $(date +%s)"; exit 1; }

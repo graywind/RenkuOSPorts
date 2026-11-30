@@ -34,6 +34,11 @@ done) &
 
 # The bootstrap image has no which(1).
 HP=$(command -v haikuporter) || { mark "no haikuporter"; mark "end"; exit 1; }
+# Haiku's runtime_loader treats LIBRARY_PATH as the complete search path, and
+# HaikuPorter passes it through to recipe builds. A recipe that appends its
+# build dir to an unset LIBRARY_PATH then hides /boot/system/lib; llvm21's
+# cmake exits 3 with a missing libnghttp2 that way.
+export LIBRARY_PATH=/boot/system/lib
 build() {
 	log=/boot/home/phase1-$1.log; shift
 	t0=$(date +%s)
