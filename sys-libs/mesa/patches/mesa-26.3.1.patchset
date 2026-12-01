@@ -2862,3 +2862,289 @@ index 0000000..0572afa
 -- 
 2.56.1
 
+From 0773f20cab501dbf637044b060a77397553f1335 Mon Sep 17 00:00:00 2001
+From: RenkuOS contributors <dev@clbuttic.dev>
+Date: Mon, 30 Nov 2026 20:31:01 -0800
+Subject: [PATCH] egl/haiku: select the panfrost screen and present through a
+ copy
+
+The Haiku EGL platform always created the software screen, so a machine
+with the Mali driver had no way to ask for the hardware. Open
+/dev/gpu/mali and build a panfrost screen when it is present, keeping
+the software rasteriser as the fallback; RENKU_EGL_SW=1 forces the
+software path for testing. The display owns the device fd for its
+lifetime.
+
+Panfrost has no flush_frontbuffer, so eglSwapBuffers copies the back
+buffer into a B_RGB32 BBitmap owned by the view's BitmapHook. Two
+bitmaps alternate, so the hook can keep presenting the previous frame
+while the next one is filled; they are deleted with the surface. The
+existing flush_frontbuffer path is unchanged for the software drivers.
+
+Assisted-by: LLM
+Generated-by: LLM
+---
+ src/egl/drivers/haiku/egl_haiku.cpp | 134 ++++++++++++++++++++++++----
+ src/egl/meson.build                 |   7 ++
+ 2 files changed, 126 insertions(+), 15 deletions(-)
+
+diff --git a/src/egl/drivers/haiku/egl_haiku.cpp b/src/egl/drivers/haiku/egl_haiku.cpp
+index 22b83f5..aebd356 100644
+--- a/src/egl/drivers/haiku/egl_haiku.cpp
++++ b/src/egl/drivers/haiku/egl_haiku.cpp
+@@ -24,9 +24,12 @@
+ 
+ #include <dlfcn.h>
+ #include <errno.h>
++#include <fcntl.h>
+ #include <stdint.h>
+ #include <stdio.h>
++#include <stdlib.h>
+ #include <string.h>
++#include <unistd.h>
+ 
+ #include <algorithm>
+ 
+@@ -43,6 +46,7 @@
+ 
+ #include "pipe/p_context.h"
+ #include "pipe/p_defines.h"
++#include "pipe/p_screen.h"
+ #include "state_tracker/st_context.h"
+ #include "util/u_atomic.h"
+ #include "mesa/glapi/glapi/glapi.h"
+@@ -54,6 +58,7 @@
+ 
+ extern "C" {
+ #include "target-helpers/inline_sw_helper.h"
++#include "panfrost_drm_public.h"
+ }
+ 
+ #if MESA_DEBUG
+@@ -76,6 +81,9 @@ _EGL_DRIVER_STANDARD_TYPECASTS(haiku_egl)
+ struct haiku_egl_display {
+    int ref_count;
+    struct hgl_display *disp;
++   /* The Mali device kept open for the display's lifetime when a hardware
++    * screen is used (panfrost dups the fd for its own use). */
++   int render_fd;
+ };
+ 
+ struct haiku_egl_config {
+@@ -91,6 +99,11 @@ struct haiku_egl_surface {
+    _EGLSurface base;
+    struct hgl_buffer *fb;
+    struct pipe_fence_handle *throttle_fence;
++   /* Present copies for drivers without flush_frontbuffer (panfrost). The
++    * two bitmaps alternate so the hook keeps presenting the previous frame
++    * while the next one is filled. */
++   BBitmap *present[2];
++   int presented;
+ };
+ 
+ // #pragma mark EGLSurface
+@@ -117,6 +130,7 @@ haiku_create_window_surface(_EGLDisplay *disp, _EGLConfig *conf,
+    struct st_visual visual;
+    hgl_get_st_visual(&visual, HAIKU_VISUAL);
+ 
++   wgl_surf->presented = -1;
+    wgl_surf->fb =
+       hgl_create_st_framebuffer(hgl_dpy->disp, &visual, native_window);
+    if (!wgl_surf->fb) {
+@@ -159,6 +173,7 @@ haiku_create_pbuffer_surface(_EGLDisplay *disp, _EGLConfig *conf,
+    struct st_visual visual;
+    hgl_get_st_visual(&visual, HAIKU_VISUAL);
+ 
++   wgl_surf->presented = -1;
+    wgl_surf->fb = hgl_create_st_framebuffer(hgl_dpy->disp, &visual, NULL);
+    if (!wgl_surf->fb) {
+       free(wgl_surf);
+@@ -184,8 +199,14 @@ haiku_destroy_surface(_EGLDisplay *disp, _EGLSurface *surf)
+       // Unset bitmap to release ownership. Bitmap will be deleted later
+       // when destroying framebuffer.
+       BitmapHook *bitmapHook = (BitmapHook*)hgl_surf->fb->winsysContext;
+-      if (bitmapHook != NULL)
++      if (bitmapHook != NULL) {
++         /* The returned bitmap may belong to the screen's display target
++          * (flush_frontbuffer path); only our copy-present bitmaps are ours
++          * to delete. */
+          bitmapHook->SetBitmap(NULL);
++      }
++      delete hgl_surf->present[0];
++      delete hgl_surf->present[1];
+ 
+       hgl_destroy_st_framebuffer(hgl_surf->fb);
+       free(surf);
+@@ -208,6 +229,54 @@ update_size(struct hgl_buffer *buffer)
+    }
+ }
+ 
++/* Present a rendered frame by copying it into a BBitmap owned by the view's
++ * BitmapHook. Used for drivers without flush_frontbuffer (panfrost). */
++static void
++haiku_present_copy(struct pipe_context *pipe, struct haiku_egl_surface *surf,
++   struct pipe_resource *res, BitmapHook *hook)
++{
++   const unsigned width = res->width0;
++   const unsigned height = res->height0;
++
++   if (surf->present[0] == NULL
++       || (unsigned)surf->present[0]->Bounds().Width() + 1 != width
++       || (unsigned)surf->present[0]->Bounds().Height() + 1 != height) {
++      BBitmap *old = hook->SetBitmap(NULL);
++      if (old != NULL && old != surf->present[0] && old != surf->present[1])
++         delete old;
++      delete surf->present[0];
++      delete surf->present[1];
++      surf->present[0] = new BBitmap(BRect(0, 0, width - 1, height - 1),
++         B_RGB32);
++      surf->present[1] = new BBitmap(BRect(0, 0, width - 1, height - 1),
++         B_RGB32);
++      surf->presented = -1;
++   }
++
++   int target = surf->presented == 0 ? 1 : 0;
++   struct pipe_box box = { 0, 0, 0, (int)width, (int)height, 1 };
++   struct pipe_transfer *transfer = NULL;
++   void *map = pipe->texture_map(pipe, res, 0, PIPE_MAP_READ, &box,
++      &transfer);
++   if (map == NULL) {
++      ERROR("haiku_present_copy: texture_map failed\n");
++      return;
++   }
++
++   uint8_t *dst = (uint8_t *)surf->present[target]->Bits();
++   uint32_t dstStride = surf->present[target]->BytesPerRow();
++   uint32_t srcStride = transfer->stride;
++   for (unsigned y = 0; y < height; y++)
++      memcpy(dst + y * dstStride, (const uint8_t *)map + y * srcStride,
++         width * 4);
++   pipe->texture_unmap(pipe, transfer);
++
++   BBitmap *old = hook->SetBitmap(surf->present[target]);
++   if (old != NULL && old != surf->present[0] && old != surf->present[1])
++      delete old;
++   surf->presented = target;
++}
++
+ static EGLBoolean
+ haiku_swap_buffers(_EGLDisplay *disp, _EGLSurface *surf)
+ {
+@@ -246,8 +315,15 @@ haiku_swap_buffers(_EGLDisplay *disp, _EGLSurface *surf)
+ 
+    // flush back buffer and swap buffers if double buffering is used
+    if (backBuffer != NULL) {
+-      screen->flush_frontbuffer(screen, st->pipe, backBuffer, 0, 0,
+-                                buffer->winsysContext, 1, NULL);
++      if (screen->flush_frontbuffer != NULL) {
++         screen->flush_frontbuffer(screen, st->pipe, backBuffer, 0, 0,
++                                   buffer->winsysContext, 1, NULL);
++      } else if (buffer->winsysContext != NULL) {
++         haiku_present_copy(st->pipe, hgl_surf, backBuffer,
++                            (BitmapHook *)buffer->winsysContext);
++      } else {
++         ERROR("haiku_swap_buffers: no present path for this screen\n");
++      }
+       std::swap(frontBuffer, backBuffer);
+       p_atomic_inc(&buffer->base.stamp);
+    }
+@@ -340,6 +416,8 @@ haiku_display_destroy(_EGLDisplay *disp)
+    hgl_destroy_display(hgl_dpy->disp);
+    hgl_dpy->disp = NULL;
+    screen->destroy(screen); // destroy will deallocate object
++   if (hgl_dpy->render_fd >= 0)
++      close(hgl_dpy->render_fd);
+ 
+    free(hgl_dpy);
+ }
+@@ -357,31 +435,57 @@ haiku_initialize_impl(_EGLDisplay *disp, void *platformDisplay)
+    hgl_dpy->ref_count = 1;
+    disp->DriverData = (void *)hgl_dpy;
+ 
+-   struct sw_winsys *winsys = hgl_create_sw_winsys();
+-   if (winsys == NULL) {
+-      disp->DriverData = NULL;
+-      free(hgl_dpy);
+-      return _eglError(EGL_NOT_INITIALIZED,
+-         "Haiku: failed to create the software winsys");
++   /* Prefer the hardware screen when the Mali device exists; fall back to
++    * software when it is absent, unreadable or cannot be initialised.
++    * RENKU_EGL_SW=1 forces software for testing. */
++   struct pipe_screen *screen = NULL;
++   int render_fd = -1;
++   if (getenv("RENKU_EGL_SW") == NULL) {
++      render_fd = open("/dev/gpu/mali", O_RDWR);
++      if (render_fd >= 0) {
++         struct pipe_screen_config config = {};
++         screen = panfrost_drm_screen_create(render_fd, &config);
++         if (screen == NULL) {
++            close(render_fd);
++            render_fd = -1;
++         }
++      }
+    }
+ 
+-   struct pipe_screen *screen = sw_screen_create(winsys);
+    if (screen == NULL) {
+-      winsys->destroy(winsys);
+-      disp->DriverData = NULL;
+-      free(hgl_dpy);
+-      return _eglError(EGL_NOT_INITIALIZED,
+-         "Haiku: no software driver available");
++      struct sw_winsys *winsys = hgl_create_sw_winsys();
++      if (winsys == NULL) {
++         disp->DriverData = NULL;
++         free(hgl_dpy);
++         return _eglError(EGL_NOT_INITIALIZED,
++            "Haiku: failed to create the software winsys");
++      }
++
++      /* sw_screen_create() returns NULL when no configured driver exists,
++       * for example when GALLIUM_DRIVER names one that was not built. */
++      screen = sw_screen_create(winsys);
++      if (screen == NULL) {
++         winsys->destroy(winsys);
++         disp->DriverData = NULL;
++         free(hgl_dpy);
++         return _eglError(EGL_NOT_INITIALIZED,
++            "Haiku: no software driver available");
++      }
+    }
++   hgl_dpy->render_fd = render_fd;
+ 
+    hgl_dpy->disp = hgl_create_display(screen);
+    if (hgl_dpy->disp == NULL) {
+       screen->destroy(screen);
++      if (render_fd >= 0)
++         close(render_fd);
+       disp->DriverData = NULL;
+       free(hgl_dpy);
+       return _eglError(EGL_BAD_ALLOC, "eglInitialize");
+    }
+ 
++   fprintf(stderr, "haiku: EGL using %s\n", screen->get_name(screen));
++
+    disp->ClientAPIs = 0;
+    if (_eglIsApiValid(EGL_OPENGL_API))
+       disp->ClientAPIs |= EGL_OPENGL_BIT;
+diff --git a/src/egl/meson.build b/src/egl/meson.build
+index b055360..32930a7 100644
+--- a/src/egl/meson.build
++++ b/src/egl/meson.build
+@@ -135,6 +135,13 @@ elif with_platform_haiku
+ 
+   link_for_egl += [libmesa, libgallium, libswhgl, libsthgl, libglapi]
+   deps_for_egl += [cpp.find_library('be'), driver_swrast]
++
++  # The Haiku EGL platform can present hardware frames when panfrost is
++  # built; keep the software rasteriser as the fallback.
++  if with_gallium_panfrost
++    incs_for_egl += [include_directories('../gallium/winsys/panfrost/drm')]
++    deps_for_egl += [driver_panfrost]
++  endif
+ elif with_platform_windows
+   c_args_for_egl += [
+     '-DEGLAPI=', '-DPUBLIC='
+-- 
+2.56.1
+
