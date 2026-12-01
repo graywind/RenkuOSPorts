@@ -464,3 +464,46 @@ index 76fed4557..de368e0b1 100644
 -- 
 2.56.1
 
+From 6817009f1e1eca4b3a5c6f434c737302e29dcb49 Mon Sep 17 00:00:00 2001
+From: RenkuOS contributors <dev@clbuttic.dev>
+Date: Tue, 1 Dec 2026 11:23:26 -0800
+Subject: [PATCH] openmp: use the pointer va_list form on Haiku AArch64
+
+The runtime passes va_list values around and tests them for null
+(__kmp_is_fork_in_teams, __kmp_is_entering_teams). Where va_list is a
+pointer type that works; on AArch64 the ABI defines it as a struct, so
+the comparisons do not compile: "invalid operands of types 'va_list'
+and 'int' to binary operator!=" in kmp_runtime.cpp.
+
+The runtime already switches to a pointer kmp_va_list (with
+kmp_va_deref/kmp_va_addr_of) for the BSDs, Linux and WASI on these
+architectures. Add Haiku AArch64 to that set; Haiku x86_64 keeps the
+value form it already builds with.
+
+Assisted-by: LLM
+Generated-by: LLM
+---
+ openmp/runtime/src/kmp_os.h | 7 ++++---
+ 1 file changed, 4 insertions(+), 3 deletions(-)
+
+diff --git a/openmp/runtime/src/kmp_os.h b/openmp/runtime/src/kmp_os.h
+index e8ad2a6fd..61038637a 100644
+--- a/openmp/runtime/src/kmp_os.h
++++ b/openmp/runtime/src/kmp_os.h
+@@ -218,9 +218,10 @@ typedef kmp_uint32 kmp_uint;
+ #define KMP_INT_MIN ((kmp_int32)0x80000000)
+ 
+ // stdarg handling
+-#if (KMP_ARCH_ARM || KMP_ARCH_X86_64 || KMP_ARCH_AARCH64 || KMP_ARCH_WASM) &&  \
+-    (KMP_OS_FREEBSD || KMP_OS_NETBSD || KMP_OS_OPENBSD || KMP_OS_DRAGONFLY ||  \
+-     KMP_OS_LINUX || KMP_OS_WASI)
++#if ((KMP_ARCH_ARM || KMP_ARCH_X86_64 || KMP_ARCH_AARCH64 || KMP_ARCH_WASM) && \
++     (KMP_OS_FREEBSD || KMP_OS_NETBSD || KMP_OS_OPENBSD || KMP_OS_DRAGONFLY || \
++      KMP_OS_LINUX || KMP_OS_WASI)) ||                                       \
++    (KMP_ARCH_AARCH64 && KMP_OS_HAIKU)
+ typedef va_list *kmp_va_list;
+ #define kmp_va_deref(ap) (*(ap))
+ #define kmp_va_addr_of(ap) (&(ap))
+-- 
+2.56.1
+
