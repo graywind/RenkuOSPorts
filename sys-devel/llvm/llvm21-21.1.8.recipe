@@ -88,7 +88,6 @@ PROVIDES="
 	cmd:llvm_ml
 	cmd:llvm_ml64
 	cmd:llvm_modextract
-	cmd:llvm_mt
 	cmd:llvm_nm
 	cmd:llvm_objcopy
 	cmd:llvm_objdump
@@ -150,7 +149,6 @@ PROVIDES="
 	devel:libLLVMCGData$secondaryArchSuffix
 	devel:libLLVMCFIVerify$secondaryArchSuffix
 	devel:libLLVMCodeGen$secondaryArchSuffix
-	devel:libLLVMCodeGenData$secondaryArchSuffix
 	devel:libLLVMCodeGenTypes$secondaryArchSuffix
 	devel:libLLVMCore$secondaryArchSuffix
 	devel:libLLVMCoroutines$secondaryArchSuffix
@@ -228,7 +226,6 @@ PROVIDES="
 	devel:libLLVMTableGen$secondaryArchSuffix
 	devel:libLLVMTableGenBasic$secondaryArchSuffix
 	devel:libLLVMTableGenCommon$secondaryArchSuffix
-	devel:libLLVMTableGenGlobalISel$secondaryArchSuffix
 	devel:libLLVMTarget$secondaryArchSuffix
 	devel:libLLVMTargetParser$secondaryArchSuffix
 	devel:libLLVMTelemetry$secondaryArchSuffix
@@ -343,7 +340,6 @@ PROVIDES+="
 fi
 REQUIRES="
 	haiku$secondaryArchSuffix
-	lib:libclang_cpp$secondaryArchSuffix
 	lib:libLLVM$secondaryArchSuffix
 	lib:libz$secondaryArchSuffix
 	"
