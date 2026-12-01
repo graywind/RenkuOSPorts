@@ -414,3 +414,49 @@ index 96cc554..9ed8ac5 100644
 -- 
 2.55.0
 
+From dcf4cd55a5ae5cd186d7b3a0b496e5611b09bdad Mon Sep 17 00:00:00 2001
+From: RenkuOS contributors <dev@clbuttic.dev>
+Date: Tue, 1 Dec 2026 10:50:55 -0800
+Subject: [PATCH] clang: Haiku: find GCC under its canonical triple spelling
+
+Haiku's config.guess reports the architecture as arm64, so the driver's
+target triple is arm64-unknown-haiku, while the GCC installation is
+named after the canonical triple, aarch64-unknown-haiku. GCC detection
+compares the directory name with the triple's spelling, finds nothing,
+and the Haiku toolchain then passes crtbeginS.o/crtendS.o to lld as
+bare names with no GCC directory on the link line; linking any clang
+test program fails.
+
+Normalize the triple for GCC detection only, so the driver still
+reports the platform's spelling but searches the GCC installation that
+exists. The libunwind runtime build in the llvm21 port hits this: its
+configure runs the freshly built clang, and the unwind-table check
+fails on the link.
+
+Assisted-by: LLM
+Generated-by: LLM
+---
+ clang/lib/Driver/ToolChains/Haiku.cpp | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/clang/lib/Driver/ToolChains/Haiku.cpp b/clang/lib/Driver/ToolChains/Haiku.cpp
+index 76fed45..202e5ae 100644
+--- a/clang/lib/Driver/ToolChains/Haiku.cpp
++++ b/clang/lib/Driver/ToolChains/Haiku.cpp
+@@ -161,7 +161,12 @@ void haiku::Linker::ConstructJob(Compilation &C, const JobAction &JA,
+ Haiku::Haiku(const Driver &D, const llvm::Triple& Triple, const ArgList &Args)
+   : Generic_ELF(D, Triple, Args) {
+ 
+-  GCCInstallation.init(Triple, Args);
++  // Haiku's GCC installation is named after the canonical triple
++  // ("aarch64-unknown-haiku"), while Haiku and config.guess spell the
++  // architecture "arm64". GCC detection compares directory names with the
++  // triple's spelling, so search under the canonical spelling.
++  GCCInstallation.init(llvm::Triple(llvm::Triple::normalize(Triple.str())),
++                       Args);
+ 
+ #ifdef HAIKU_HYBRID_SECONDARY
+   getProgramPaths().insert(getProgramPaths().begin(), getDriver().SysRoot
+-- 
+2.56.1
+
