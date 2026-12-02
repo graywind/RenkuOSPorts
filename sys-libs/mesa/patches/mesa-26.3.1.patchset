@@ -3148,3 +3148,203 @@ index b055360..32930a7 100644
 -- 
 2.56.1
 
+From b636c597e59416572f3120ebe2ec907188c4fd5a Mon Sep 17 00:00:00 2001
+From: RenkuOS contributors <dev@clbuttic.dev>
+Date: Wed, 2 Dec 2026 05:36:50 -0800
+Subject: [PATCH] panfrost: weak link stubs for Haiku
+
+The Haiku build has no libdrm: panfrost's JM path calls drmSyncobjWait,
+the DRI option cache helpers and renderonly, and the Panthor CSF
+helpers are not implemented by the v0 kernel backend. Define them once
+in src/gallium/drivers/panfrost/haiku_stubs.c as weak symbols and
+compile the file into libpanfrost, so Mesa's strong definitions win
+where a target links them and the stubs only fill the gaps. This
+replaces the external libdrm/libm2stub archives the earlier local
+builds linked by hand.
+
+Assisted-by: LLM
+Generated-by: LLM
+---
+ src/gallium/drivers/panfrost/haiku_stubs.c | 157 +++++++++++++++++++++
+ src/gallium/drivers/panfrost/meson.build   |   1 +
+ 2 files changed, 158 insertions(+)
+ create mode 100644 src/gallium/drivers/panfrost/haiku_stubs.c
+
+diff --git a/src/gallium/drivers/panfrost/haiku_stubs.c b/src/gallium/drivers/panfrost/haiku_stubs.c
+new file mode 100644
+index 0000000..e621dbf
+--- /dev/null
++++ b/src/gallium/drivers/panfrost/haiku_stubs.c
+@@ -0,0 +1,157 @@
++/*
++ * Copyright 2026 RenkuOS contributors
++ * SPDX-License-Identifier: MIT
++ *
++ * Weak link stubs for Haiku, where some pieces are not built: the Panthor
++ * CSF helpers (the v0 kernel interface is JM only) and renderonly.c (built
++ * only with libdrm). The DRI option cache may be provided by xmlconfig.c in
++ * other link targets, so every definition here is weak and loses to a strong
++ * one.
++ */
++
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++#include <string.h>
++
++#include "panfrost/lib/kmod/panthor_kmod.h"
++#include "renderonly/renderonly.h"
++#include "util/xmlconfig.h"
++#include <errno.h>
++#include <stdlib.h>
++#include <xf86drm.h>
++#pragma weak drmIoctl
++#pragma weak drmGetVersion
++#pragma weak drmFreeVersion
++#pragma weak drmPrimeHandleToFD
++#pragma weak drmPrimeFDToHandle
++#pragma weak drmCloseBufferHandle
++#pragma weak drmSyncobjCreate
++#pragma weak drmSyncobjDestroy
++#pragma weak drmSyncobjWait
++#pragma weak drmSyncobjTimelineWait
++#pragma weak drmSyncobjExportSyncFile
++#pragma weak drmSyncobjImportSyncFile
++#pragma weak drmSyncobjReset
++#pragma weak drmSyncobjTransfer
++
++#pragma weak panthor_kmod_get_flush_id
++#pragma weak panthor_kmod_get_csif_props
++#pragma weak driParseConfigFiles
++#pragma weak driQueryOptionb
++#pragma weak driQueryOptioni
++#pragma weak driQueryOptionu64
++#pragma weak driQueryOptionf
++#pragma weak driQueryOptionstr
++#pragma weak panthor_kmod_bo_attach_sync_point
++#pragma weak panthor_kmod_bo_get_sync_point
++#pragma weak panthor_kmod_vm_sync_handle
++#pragma weak panthor_kmod_vm_sync_lock
++#pragma weak panthor_kmod_vm_sync_unlock
++#pragma weak renderonly_scanout_destroy
++#pragma weak renderonly_create_gpu_import_for_resource
++
++uint32_t
++panthor_kmod_get_flush_id(const struct pan_kmod_dev *dev)
++{
++   (void)dev;
++   return 0;
++}
++
++const struct drm_panthor_csif_info *
++panthor_kmod_get_csif_props(const struct pan_kmod_dev *dev)
++{
++   (void)dev;
++   return NULL;
++}
++
++void
++driParseConfigFiles(driOptionCache *cache, const driOptionCache *info,
++                    const driConfigFileParseParams *params)
++{
++   (void)cache; (void)info; (void)params;
++}
++
++unsigned char driQueryOptionb(const driOptionCache *cache, const char *name)
++{ (void)cache; (void)name; return 0; }
++
++int driQueryOptioni(const driOptionCache *cache, const char *name)
++{ (void)cache; (void)name; return 0; }
++
++uint64_t driQueryOptionu64(const driOptionCache *cache, const char *name)
++{
++   (void)cache;
++   if (name && (strcmp(name, "pan_compute_core_mask") == 0 ||
++                strcmp(name, "pan_fragment_core_mask") == 0))
++      return ~(uint64_t)0;
++   return 0;
++}
++
++float driQueryOptionf(const driOptionCache *cache, const char *name)
++{
++   (void)cache;
++   if (name && strcmp(name, "heap_memory_percent") == 0)
++      return 0.25f;
++   return 0.0f;
++}
++
++char *driQueryOptionstr(const driOptionCache *cache, const char *name)
++{ (void)cache; (void)name; return NULL; }
++
++int
++panthor_kmod_bo_attach_sync_point(struct pan_kmod_bo *bo, uint32_t sync_handle,
++                                  uint64_t sync_point, bool written)
++{ (void)bo; (void)sync_handle; (void)sync_point; (void)written; return 0; }
++
++int
++panthor_kmod_bo_get_sync_point(struct pan_kmod_bo *bo, uint32_t *sync_handle,
++                               uint64_t *sync_point, bool read_only)
++{ (void)bo; (void)read_only; if (sync_handle) *sync_handle = 0;
++  if (sync_point) *sync_point = 0; return 0; }
++
++uint32_t panthor_kmod_vm_sync_handle(struct pan_kmod_vm *vm)
++{ (void)vm; return 0; }
++
++uint64_t panthor_kmod_vm_sync_lock(struct pan_kmod_vm *vm)
++{ (void)vm; return 0; }
++
++void
++panthor_kmod_vm_sync_unlock(struct pan_kmod_vm *vm, uint64_t new_sync_point)
++{ (void)vm; (void)new_sync_point; }
++
++void
++renderonly_scanout_destroy(struct renderonly_scanout *scanout,
++                           struct renderonly *ro)
++{ (void)scanout; (void)ro; }
++
++struct renderonly_scanout *
++renderonly_create_gpu_import_for_resource(struct pipe_resource *rsc,
++                                          struct renderonly *ro,
++                                          struct winsys_handle *out_handle)
++{ (void)rsc; (void)ro; (void)out_handle; return NULL; }
++
++/* DRM entry points: panfrost's JM path calls these; there is no libdrm. */
++static int fail(void) { errno = ENOSYS; return -1; }
++
++int drmIoctl(int fd, unsigned long request, void *arg) { (void)fd; (void)request; (void)arg; return fail(); }
++drmVersionPtr drmGetVersion(int fd)
++{
++    (void)fd;
++    drmVersionPtr v = calloc(1, sizeof(*v));
++    if (!v) return NULL;
++    v->drm_major = 2; v->drm_minor = 4; v->drm_patchlevel = 999; v->drm_version = 0;
++    v->name = strdup("renku-mock"); v->date = strdup(""); v->desc = strdup("RenkuOS M2 stub");
++    return v;
++}
++void drmFreeVersion(drmVersionPtr v) { if (v) { free(v->name); free(v->date); free(v->desc); free(v); } }
++int drmPrimeHandleToFD(int fd, uint32_t handle, uint32_t flags, int *prime_fd) { (void)fd;(void)handle;(void)flags;(void)prime_fd; return fail(); }
++int drmPrimeFDToHandle(int fd, int prime_fd, uint32_t *handle) { (void)fd;(void)prime_fd;(void)handle; return fail(); }
++int drmCloseBufferHandle(int fd, uint32_t handle) { (void)fd;(void)handle; return fail(); }
++int drmSyncobjCreate(int fd, uint32_t flags, uint32_t *handle) { (void)fd;(void)flags; if (handle) *handle = 1; return 0; }
++int drmSyncobjDestroy(int fd, uint32_t handle) { (void)fd;(void)handle; return 0; }
++int drmSyncobjWait(int fd, const uint32_t *handles, unsigned n, int64_t t, unsigned f, uint32_t *fs) { (void)fd;(void)handles;(void)n;(void)t;(void)f; if (fs) *fs = 0; return 0; }
++int drmSyncobjTimelineWait(int fd, const uint32_t *handles, uint64_t *points, unsigned n, int64_t t, unsigned f, uint32_t *fs) { (void)fd;(void)handles;(void)points;(void)n;(void)t;(void)f; if (fs) *fs = 0; return 0; }
++int drmSyncobjExportSyncFile(int fd, uint32_t handle, int *sync_file_fd) { (void)fd;(void)handle;(void)sync_file_fd; return fail(); }
++int drmSyncobjImportSyncFile(int fd, uint32_t handle, int sync_file_fd) { (void)fd;(void)handle;(void)sync_file_fd; return fail(); }
++int drmSyncobjReset(int fd, const uint32_t *handles, uint32_t n) { (void)fd;(void)handles;(void)n; return 0; }
++int drmSyncobjTransfer(int fd, uint32_t dst, uint64_t dstp, uint32_t src, uint64_t srcp, uint32_t flags) { (void)fd;(void)dst;(void)dstp;(void)src;(void)srcp;(void)flags; return 0; }
+diff --git a/src/gallium/drivers/panfrost/meson.build b/src/gallium/drivers/panfrost/meson.build
+index 9f32064..57f0169 100644
+--- a/src/gallium/drivers/panfrost/meson.build
++++ b/src/gallium/drivers/panfrost/meson.build
+@@ -12,6 +12,7 @@ files_panfrost = files(
+   'pan_helpers.c',
+   'pan_public.h',
+   'pan_screen.c',
++  'haiku_stubs.c',
+   'pan_screen.h',
+   'pan_resource.c',
+   'pan_resource.h',
+-- 
+2.56.1
+
