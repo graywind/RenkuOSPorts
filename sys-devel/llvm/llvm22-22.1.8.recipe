@@ -654,6 +654,7 @@ REQUIRES_openmp="
 
 BUILD_REQUIRES="
 	haiku${secondaryArchSuffix}_devel
+	devel:libgcc$secondaryArchSuffix
 	devel:libz$secondaryArchSuffix
 	setuptools_python310
 	"

@@ -423,3 +423,91 @@ index 2c22d6d..d9a013e 100644
 -- 
 2.55.0
 
+From 1f7c2a526b694d50e641a99c1a5373725a191e6c Mon Sep 17 00:00:00 2001
+From: t <t@t>
+Date: Tue, 1 Dec 2026 23:57:22 -0800
+Subject: [PATCH 1/2] clang: Haiku: find GCC under its canonical triple
+ spelling
+
+Haiku's config.guess reports the architecture as arm64, so the driver's
+target triple is arm64-unknown-haiku, while the GCC installation is
+named after the canonical triple, aarch64-unknown-haiku. GCC detection
+compares the directory name with the triple's spelling, finds nothing,
+and the Haiku toolchain then passes crtbeginS.o/crtendS.o to lld as
+bare names; linking any clang test program fails. The libunwind runtime
+build hits this in its configure step.
+
+Build the detection triple from the canonical arch name, vendor and
+OS; the driver still reports the platform spelling.
+
+Assisted-by: LLM
+Generated-by: LLM
+---
+ clang/lib/Driver/ToolChains/Haiku.cpp | 11 ++++++++++-
+ 1 file changed, 10 insertions(+), 1 deletion(-)
+
+diff --git a/clang/lib/Driver/ToolChains/Haiku.cpp b/clang/lib/Driver/ToolChains/Haiku.cpp
+index 76fed45..de368e0 100644
+--- a/clang/lib/Driver/ToolChains/Haiku.cpp
++++ b/clang/lib/Driver/ToolChains/Haiku.cpp
+@@ -161,7 +161,16 @@ void haiku::Linker::ConstructJob(Compilation &C, const JobAction &JA,
+ Haiku::Haiku(const Driver &D, const llvm::Triple& Triple, const ArgList &Args)
+   : Generic_ELF(D, Triple, Args) {
+ 
+-  GCCInstallation.init(Triple, Args);
++  // Haiku's GCC installation is named after the canonical architecture
++  // ("aarch64-unknown-haiku"), while the system and config.guess spell it
++  // "arm64". GCC detection compares the installation directory name with the
++  // triple's spelling, so search under the canonical spelling.
++  std::string GCCTripleName(llvm::Triple::getArchName(Triple.getArch()));
++  GCCTripleName += "-";
++  GCCTripleName += Triple.getVendorName().str();
++  GCCTripleName += "-";
++  GCCTripleName += Triple.getOSName().str();
++  GCCInstallation.init(llvm::Triple(GCCTripleName), Args);
+ 
+ #ifdef HAIKU_HYBRID_SECONDARY
+   getProgramPaths().insert(getProgramPaths().begin(), getDriver().SysRoot
+-- 
+2.56.1
+
+
+From 822dde9ecf0dfc6125b789abc18f7c024d2ff635 Mon Sep 17 00:00:00 2001
+From: t <t@t>
+Date: Tue, 1 Dec 2026 23:57:22 -0800
+Subject: [PATCH 2/2] openmp: use the pointer va_list form on Haiku AArch64
+
+The runtime compares va_list values to null in
+__kmp_is_fork_in_teams/__kmp_is_entering_teams; on AArch64 the ABI
+defines va_list as a struct, so the comparisons do not compile. The
+runtime already switches to a pointer kmp_va_list for the BSDs, Linux
+and WASI on these architectures; add Haiku AArch64, leaving Haiku
+x86_64 on the value form.
+
+Assisted-by: LLM
+Generated-by: LLM
+---
+ openmp/runtime/src/kmp_os.h | 7 ++++---
+ 1 file changed, 4 insertions(+), 3 deletions(-)
+
+diff --git a/openmp/runtime/src/kmp_os.h b/openmp/runtime/src/kmp_os.h
+index e8ad2a6..6103863 100644
+--- a/openmp/runtime/src/kmp_os.h
++++ b/openmp/runtime/src/kmp_os.h
+@@ -218,9 +218,10 @@ typedef kmp_uint32 kmp_uint;
+ #define KMP_INT_MIN ((kmp_int32)0x80000000)
+ 
+ // stdarg handling
+-#if (KMP_ARCH_ARM || KMP_ARCH_X86_64 || KMP_ARCH_AARCH64 || KMP_ARCH_WASM) &&  \
+-    (KMP_OS_FREEBSD || KMP_OS_NETBSD || KMP_OS_OPENBSD || KMP_OS_DRAGONFLY ||  \
+-     KMP_OS_LINUX || KMP_OS_WASI)
++#if ((KMP_ARCH_ARM || KMP_ARCH_X86_64 || KMP_ARCH_AARCH64 || KMP_ARCH_WASM) && \
++     (KMP_OS_FREEBSD || KMP_OS_NETBSD || KMP_OS_OPENBSD || KMP_OS_DRAGONFLY || \
++      KMP_OS_LINUX || KMP_OS_WASI)) ||                                       \
++    (KMP_ARCH_AARCH64 && KMP_OS_HAIKU)
+ typedef va_list *kmp_va_list;
+ #define kmp_va_deref(ap) (*(ap))
+ #define kmp_va_addr_of(ap) (&(ap))
+-- 
+2.56.1
+
