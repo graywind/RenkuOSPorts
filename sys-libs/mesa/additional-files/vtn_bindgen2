@@ -1,0 +1,12 @@
+#!/bin/sh
+# RenkuOS: vtn_bindgen2 shim serving pre-generated libpan vtn outputs.
+dir=$(dirname "$0")
+cache="$dir/libpan-cache"
+in=$1; outc=$2; outh=$3
+base=${in##*/}
+ver=${base#libpan_v}
+ver=${ver%%.*}
+[ -n "$ver" ] || { echo "vtn_bindgen2 shim: bad input $in" >&2; exit 1; }
+cp "$cache/libpan_v$ver.cpp" "$outc" || exit 1
+cp "$cache/libpan_v$ver.h" "$outh" || exit 1
+exit 0

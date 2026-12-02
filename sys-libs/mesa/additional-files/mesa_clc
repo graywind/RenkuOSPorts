@@ -1,0 +1,24 @@
+#!/bin/sh
+# RenkuOS: mesa_clc shim serving pre-generated libpan SPIR-V.
+# The Haiku build has no host mesa_clc (CLC needs SPIRV-Tools and the
+# LLVM-SPIR-V translator), so the libpan shaders are generated on the build
+# host from the same Mesa sources and shipped as additional files.
+dir=$(dirname "$0")
+cache="$dir/libpan-cache"
+out=; dep=; arch=; inputs=; prev=
+for a in "$@"; do
+  case "$prev" in
+    -o) out=$a ;;
+    --depfile) dep=$a ;;
+  esac
+  case "$a" in
+    -DPAN_ARCH=*) arch=${a#-DPAN_ARCH=} ;;
+    *.cl) inputs="$inputs $a" ;;
+  esac
+  prev=$a
+done
+[ -n "$arch" ] || { echo "mesa_clc shim: no PAN_ARCH" >&2; exit 1; }
+[ -n "$out" ] || { echo "mesa_clc shim: no -o" >&2; exit 1; }
+cp "$cache/libpan_v$arch.spv" "$out" || exit 1
+if [ -n "$dep" ]; then printf '%s: %s\n' "$out" "$inputs" > "$dep"; fi
+exit 0
