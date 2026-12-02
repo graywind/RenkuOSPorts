@@ -11,7 +11,14 @@ SOURCE_URI="https://archive.mesa3d.org/mesa-${portVersion}.tar.xz"
 CHECKSUM_SHA256="4e4e438eac7b840a9383988cbb7c08dad8041da544b9319fc26d319fa7348961"
 PATCHES="mesa-$portVersion.patchset"
 
-ADDITIONAL_FILES="50_mesa.json"
+ADDITIONAL_FILES="
+	50_mesa.json
+	mesa_clc
+	vtn_bindgen2
+	panfrost_compile
+	libpan-cache.tar
+	drm-stubs.tar
+	"
 
 ARCHITECTURES="?all !x86_gcc2"
 SECONDARY_ARCHITECTURES="?x86"
@@ -104,11 +111,24 @@ BUILD()
 
 	mkdir -p build
 
+	# RenkuOS: the Haiku build has no host mesa_clc (CLC needs SPIRV-Tools
+	# and the LLVM-SPIR-V translator); serve the pre-generated libpan
+	# artifacts through shims, as the M2/M3 builds did.
+	mkdir -p /renkuos-tools
+	cp /additional-files/mesa_clc /additional-files/vtn_bindgen2 \
+		/additional-files/panfrost_compile /renkuos-tools/
+	chmod +x /renkuos-tools/*
+	tar xf /additional-files/libpan-cache.tar -C /renkuos-tools
+	# DRM type stubs for panfrost's unconditional includes
+	tar xf /additional-files/drm-stubs.tar -C include
+	export PATH=/renkuos-tools:$PATH
+
 	# In the future, all we need to do is enable other gallium
 	# drivers so libEGL_mesa contains other drivers in addition
 	# to llvm swpipe.
 	meson build \
 		-Degl=enabled -Dglvnd=enabled -Dglx=disabled -Dplatforms=haiku \
+		-Dmesa-clc=system -Dprecomp-compiler=system \
 		-Dgallium-rusticl=false \
 		-Dgallium-drivers=panfrost,llvmpipe \
 		-Dvulkan-drivers=swrast \
@@ -145,7 +165,8 @@ INSTALL()
 	# Configure Mesa EGL Vendor Renderer
 	cp "$portDir/additional-files/50_mesa.json" "$addOnsDir/opengl/egl_vendor.d/"
 	# Configure vulkan lavapipe render (Fix path)
-	sed -i "s/\/packages\/mesa-.*\/.self\/lib\/libvulkan_lvp.so/.\/libvulkan_lvp.so/" $addOnsDir/vulkan/icd.d/lvp_icd.x86_64.json
+	icdJson=$(ls $addOnsDir/vulkan/icd.d/lvp_icd.*.json)
+	sed -i "s/\/packages\/mesa-.*\/.self\/lib\/libvulkan_lvp.so/.\/libvulkan_lvp.so/" "$icdJson"
 
 	# Set some nice version info
 	appVersion=${portVersion//\./ }
@@ -169,7 +190,7 @@ INSTALL()
 	# lavapipe renderer package
 	packageEntries lavapipe \
 		"$addOnsDir/vulkan/icd.d/libvulkan_lvp.so" \
-		"$addOnsDir/vulkan/icd.d/lvp_icd.x86_64.json"
+		"$icdJson"
 
 	# Remove empty directories from mesa package
 	rmdir "$addOnsDir/vulkan/icd.d"

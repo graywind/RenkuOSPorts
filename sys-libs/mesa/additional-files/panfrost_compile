@@ -1,0 +1,9 @@
+#!/bin/sh
+# RenkuOS: panfrost_compile shim serving pre-generated libpan shader tables.
+dir=$(dirname "$0")
+cache="$dir/libpan-cache"
+arch=$2; outh=$4; outc=$5
+[ -n "$arch" ] || { echo "panfrost_compile shim: no arch" >&2; exit 1; }
+cp "$cache/libpan_shaders_v$arch.h" "$outh" || exit 1
+cp "$cache/libpan_shaders_v$arch.c" "$outc" || exit 1
+exit 0
