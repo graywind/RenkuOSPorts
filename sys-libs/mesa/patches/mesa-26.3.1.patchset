@@ -3348,3 +3348,42 @@ index 9f32064..57f0169 100644
 -- 
 2.56.1
 
+
+From 8919f6f24d342e1d89f3d87b86ddd86d7ef492b6 Mon Sep 17 00:00:00 2001
+From: RenkuOS contributors <dev@clbuttic.dev>
+Date: Wed, 2 Dec 2026 21:57:52 -0800
+Subject: [PATCH] egl/haiku: initialize the pipe box with designated fields
+
+The copy present filled struct pipe_box positionally as
+{0, 0, 0, width, height, 1}, but Mesa's layout is
+{x, width, y, height, z, depth}: the box had width 0 and height equal
+to the surface width. texture_map on the real panfrost backend returned
+a transfer that the row copy then ran off, crashing the application on
+the first eglSwapBuffers.
+
+Name the fields so the box is {0, width, 0, height, 0, 1}.
+
+Assisted-by: Claude Code (deepseek-v4.1-flash)
+Co-Authored-By: Claude Code (deepseek-v4.1-flash) <noreply@anthropic.com>
+Signed-off-by: graywind <dev@clbuttic.dev>
+---
+ src/egl/drivers/haiku/egl_haiku.cpp | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/src/egl/drivers/haiku/egl_haiku.cpp b/src/egl/drivers/haiku/egl_haiku.cpp
+index 2c31280..75f8b7e 100644
+--- a/src/egl/drivers/haiku/egl_haiku.cpp
++++ b/src/egl/drivers/haiku/egl_haiku.cpp
+@@ -245,7 +245,8 @@ haiku_present_copy(struct pipe_context *pipe, struct haiku_egl_surface *surf,
+    }
+ 
+    int target = surf->presented == 0 ? 1 : 0;
+-   struct pipe_box box = { 0, 0, 0, (int)width, (int)height, 1 };
++   struct pipe_box box = { .x = 0, .width = (int)width, .y = 0,
++      .height = (int)height, .z = 0, .depth = 1 };
+    struct pipe_transfer *transfer = NULL;
+    void *map = pipe->texture_map(pipe, res, 0, PIPE_MAP_READ, &box,
+       &transfer);
+-- 
+2.56.1
+
