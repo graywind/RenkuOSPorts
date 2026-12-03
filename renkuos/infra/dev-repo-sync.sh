@@ -17,7 +17,8 @@ mkdir -p "$ROOT/packages"
 TMP=$(mktemp -d)
 "${SSH[@]}" "$VM" 'cd /boot/home/haikuports/packages && tar cf - *.hpkg' | tar xf - -C "$TMP"
 # keep the newest revision of each package name
-for f in "$TMP"/*.hpkg; do
+# sort -V so the highest version/revision of each name is copied last
+for f in $(ls "$TMP"/*.hpkg | sort -V); do
 	b=$(basename "$f")
 	base=${b%-*-*-*.hpkg}
 	for old in "$ROOT/packages/$base"-*-*-*.hpkg; do
@@ -39,6 +40,6 @@ INFO
 (cd "$ROOT" && sha256sum repo | cut -d" " -f1 > repo.sha256)
 echo "dev repo: $(ls "$ROOT/packages" | wc -l) packages"
 # build manifests -> status surface (status.json + index.html)
-mkdir -p "$ROOT/status/manifests"
-"${SSH[@]}" "$VM" 'cd /boot/home/dev-artifacts 2>/dev/null && find . -name manifest.json -print > /tmp/ml 2>/dev/null; [ -s /tmp/ml ] && tar cf - -T /tmp/ml' 2>/dev/null | tar xf - -C "$ROOT/status/manifests" 2>/dev/null || true
+mkdir -p "$BASE/root/status/manifests"
+"${SSH[@]}" "$VM" 'cd /boot/home/dev-artifacts 2>/dev/null && tar cf - $(find . -name manifest.json)' 2>/dev/null | tar xf - -C "$BASE/root/status/manifests" 2>/dev/null || true
 RENKU_DEV_REPO=$BASE python3 "$(dirname "$0")/dev-status.py"
