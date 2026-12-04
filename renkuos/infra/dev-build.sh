@@ -12,6 +12,10 @@
 #
 # Haiku environment: needs LIBRARY_PATH=/boot/system/lib (runtime_loader uses
 # LIBRARY_PATH as the complete search path).
+#
+# Host-specific paths come from the environment so the same script runs on the
+# VM and on a second builder (the Pi 5 KVM guest):
+#   RENKU_TREE, RENKU_ARTIFACTS, RENKU_LOGDIR, RENKU_JOBS, RENKU_GET_DEPS=1
 set -u
 set -o pipefail
 
@@ -19,10 +23,12 @@ PORT=${1:-}
 RESUME=${2:-}
 [ -n "$PORT" ] || { echo "usage: $0 <port> [--resume]" >&2; exit 2; }
 
-TREE=/boot/home/haikuports
-ART=/boot/home/dev-artifacts
+TREE=${RENKU_TREE:-/boot/home/haikuports}
+ART=${RENKU_ARTIFACTS:-/boot/home/dev-artifacts}
+LOGDIR=${RENKU_LOGDIR:-/boot/home}
+JOBS=${RENKU_JOBS:-12}
+GET_DEPS=${RENKU_GET_DEPS:-}
 export LIBRARY_PATH=/boot/system/lib
-JOBS=12
 
 cd "$TREE" || exit 1
 # haikuporter -o prints the port directories that match, which includes
@@ -48,13 +54,13 @@ fi
 
 STAMP=$(date -u +%Y%m%d-%H%M%S)
 START=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-LOG=/boot/home/build-$PORT-$STAMP.log
+LOG=$LOGDIR/build-$PORT-$STAMP.log
 INFRA_SHA=$(sha256sum "$0" | cut -d' ' -f1)
 FREE_MIB=$(df -b /boot | awk '$1 == "/boot" || $7 == "/boot" {print int($2/1048576); exit}')
 echo "log: $LOG"
 
 # 1. download, unpack, patch only; fail here in minutes, not hours.
-python3.14 -u /boot/system/bin/haikuporter -y -G -b "$PORT" 2>&1 | tee "$LOG" || {
+python3.14 -u /boot/system/bin/haikuporter -y -G ${GET_DEPS:+--get-dependencies} -b "$PORT" 2>&1 | tee "$LOG" || {
 	echo "error: unpack/patch failed"; tail -20 "$LOG"; exit 1; }
 
 # 2. source markers: prove the patches that matter actually landed.
@@ -78,8 +84,8 @@ case "$PORT" in
 		;;
 	llvm21|llvm22|llvm23)
 		S=$WORK/sources/llvm-project-$VER.src
-		marker "$S/clang/lib/Driver/ToolChains/Haiku.cpp" "getArchName(Triple.getArch())"
-		marker "$S/openmp/runtime/src/kmp_os.h" "KMP_ARCH_AARCH64 && KMP_OS_HAIKU"
+		marker "$S/clang/lib/Driver/ToolChains/Gnu.cpp" "aarch64-unknown-haiku"
+		marker "$S/openmp/runtime/src/kmp_os.h" "KMP_OS_WASI || KMP_OS_HAIKU"
 		;;
 esac
 
