@@ -31,13 +31,18 @@ GET_DEPS=${RENKU_GET_DEPS:-}
 export LIBRARY_PATH=/boot/system/lib
 
 cd "$TREE" || exit 1
-# haikuporter -o prints the port directories that match, which includes
-# prefix matches (mesa also lists mesa_gpu); take the exact name, then the
-# recipe inside it.
-PORTDIR=$(haikuporter -o "$PORT" 2>/dev/null | awk -v p="$PORT" -F/ '$NF == p {print; exit}')
-[ -n "$PORTDIR" ] || { echo "error: no port dir for '$PORT'" >&2; exit 1; }
-RECIPE=$(ls "$PORTDIR"/*.recipe 2>/dev/null | sort -V | tail -1)
+# Resolve the recipe by name first: the port directory often does not match the
+# port (llvm23 lives in sys-devel/llvm, mesa in sys-libs/mesa). haikuporter -o
+# only reports port directories, so it is the fallback for ports whose recipes
+# are not prefixed with the port name.
+RECIPE=$(find . -maxdepth 3 -name "$PORT-*.recipe" 2>/dev/null | sort -V | tail -1)
+if [ -z "$RECIPE" ]; then
+	PORTDIR=$(haikuporter -o "$PORT" 2>/dev/null | awk -v p="$PORT" -F/ '$NF == p {print; exit}')
+	[ -n "$PORTDIR" ] || { echo "error: no port dir for '$PORT'" >&2; exit 1; }
+	RECIPE=$(ls "$PORTDIR"/*.recipe 2>/dev/null | sort -V | tail -1)
+fi
 [ -f "$RECIPE" ] || { echo "error: no recipe for '$PORT'" >&2; exit 1; }
+PORTDIR=$(dirname "$RECIPE")
 BASE=$(basename "$RECIPE" .recipe)
 VER=${BASE##*-}
 REV=$(sed -n 's/^REVISION="\(.*\)"$/\1/p' "$RECIPE" | head -1)
