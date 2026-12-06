@@ -3387,3 +3387,63 @@ index 2c31280..75f8b7e 100644
 -- 
 2.56.1
 
+From 3e6a9c1f2d5b4a8e7c0d1f2a3b4c5d6e7f8091a2 Mon Sep 17 00:00:00 2001
+From: graywind <dev@clbuttic.dev>
+Date: Sun, 6 Dec 2026 23:30:00 +0000
+Subject: [PATCH] panfrost: carry the job class through the Haiku v0 submit ABI
+
+The v0 submit path inferred the Midgard job slot from the first job
+header in the chain. That CPU read can race the userspace writes at the
+first large-surface submit and see zeros, so a fragment chain is
+misrouted to the vertex slot and faults with DATA_INVALID_FAULT.
+
+Carry Mesa's drm_panfrost_submit.requirements through the ABI instead
+(bit 0 is PANFROST_JD_REQ_FS, which selects slot 0); the kernel no
+longer reads the chain to choose a slot. This bumps the v0 ABI minor to
+0.6 and repurposes one reserved submit word.
+
+Assisted-by: Claude Code (deepseek-v4.1-flash)
+Co-Authored-By: Claude Code (deepseek-v4.1-flash) <noreply@anthropic.com>
+Signed-off-by: graywind <dev@clbuttic.dev>
+---
+ src/panfrost/lib/kmod/haiku_kmod.c     | 1 +
+ src/panfrost/lib/kmod/haiku_mali_abi.h | 5 +++--
+ 2 files changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/src/panfrost/lib/kmod/haiku_kmod.c b/src/panfrost/lib/kmod/haiku_kmod.c
+--- a/src/panfrost/lib/kmod/haiku_kmod.c
++++ b/src/panfrost/lib/kmod/haiku_kmod.c
+@@ -684,6 +684,7 @@
+       .flags = 0,
+       .chain_va = submit->jc,
+       .timeout_ns = 1000000000ull,
++      .requirements = submit->requirements,
+    };
+ 
+    /* Temporary bring-up aid: show the first 64 bytes of the chain. */
+
+diff --git a/src/panfrost/lib/kmod/haiku_mali_abi.h b/src/panfrost/lib/kmod/haiku_mali_abi.h
+--- a/src/panfrost/lib/kmod/haiku_mali_abi.h
++++ b/src/panfrost/lib/kmod/haiku_mali_abi.h
+@@ -16,7 +16,7 @@
+ 
+ 
+ #define MALI_ABI_MAJOR		0
+-#define MALI_ABI_MINOR		4
++#define MALI_ABI_MINOR		6
+ 
+ #define MALI_ABI_MAGIC		0x4d414c49u		/* 'MALI' */
+ 
+@@ -114,7 +114,8 @@
+ 	uint64	timeout_ns;		/* in: 0 = default */
+ 	uint32	fence;			/* out */
+ 	uint32	status;			/* out: job status register */
+-	uint32	reserved[2];
++	uint32	requirements;	/* in: PANFROST_JD_REQ_* bits; bit 0 = fragment */
++	uint32	reserved;
+ };
+ 
+ struct mali_fence_wait {
+
+-- 
+2.56.1
