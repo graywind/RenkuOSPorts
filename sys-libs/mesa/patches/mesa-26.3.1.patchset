@@ -3466,7 +3466,11 @@ CPU-written and read by the GPU, and the tiler heap and sample
 positions keep read/write and read treatment.
 
 The DRM and mock call sites pass the flags through or ignore them;
-their behaviour is unchanged.
+their behaviour is unchanged. A direction-filtered invalidate proved
+unsafe on the Pinebook: the windowed resize test showed line-granular
+stale pixels (whole 64-byte cache lines the CPU still held after the
+GPU rewrote the buffer), so the post-submit invalidate covers every
+BO while the pre-submit clean stays filtered by the access flags.
 
 Assisted-by: Claude Code (deepseek-v4.1-flash)
 Co-Authored-By: Claude Code (deepseek-v4.1-flash) <noreply@anthropic.com>
@@ -3624,7 +3628,7 @@ diff --git a/src/panfrost/lib/kmod/haiku_kmod.c b/src/panfrost/lib/kmod/haiku_km
        struct mali_bo_sync sync = {
           .handle = handles[i],
           .flags = MALI_SYNC_TO_DEVICE,
-@@ -809,14 +820,14 @@
+@@ -809,14 +820,13 @@
                               sizeof(args));
  
     if (submit_result == 0) {
@@ -3635,14 +3639,13 @@ diff --git a/src/panfrost/lib/kmod/haiku_kmod.c b/src/panfrost/lib/kmod/haiku_km
 -         };
 -         ioctl(pan_kdev->fd, MALI_IOCTL_SYNC, &sync, sizeof(sync));
 -      }
-+      /* The chain is only read by the GPU, so it needs the clean above and
-+       * no invalidate. Invalidate only the BOs the GPU has written. */
++      /* Invalidate every BO after the job: a direction-filtered invalidate
++       * left line-granular stale pixels in the presented window on the
++       * Pinebook (the CPU read cache lines the GPU had rewritten), so the
++       * invalidate side stays conservative. The clean side, which is the
++       * expensive one for the large write-only render targets, is filtered.
++       */
        for (uint32_t i = 0; i < handle_count; i++) {
-+         const uint8_t bo_access = access != NULL ? access[i]
-+                                                  : HAIKU_BO_ACCESS_RW;
-+         if ((bo_access & HAIKU_BO_ACCESS_WRITE) == 0)
-+            continue;
-+
           struct mali_bo_sync sync = {
              .handle = handles[i],
              .flags = MALI_SYNC_FROM_DEVICE,
